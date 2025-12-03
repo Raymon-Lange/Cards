@@ -59,6 +59,49 @@ class Agent:
         except Exception:
             return -1
 
+    def find_best_discard_pile(self, discard_piles, deck):
+        """
+        Find the best discard pile for discarding a card:
+        1. Look for an open (empty) discard pile
+        2. If no open piles, find the pile with the highest card (highest rank index)
+        3. If still unable to determine, pick one randomly
+        
+        Args:
+            discard_piles: list of 4 discard piles (each pile is a list of cards)
+            deck: deck object with ranks list
+        
+        Returns:
+            pile index (0-3)
+        """
+        # Rule 1: Find an open (empty) discard pile
+        for idx, pile in enumerate(discard_piles):
+            if len(pile) == 0:
+                logger.debug(f"Found open discard pile at index {idx}")
+                return idx
+        
+        # Rule 2: No open piles - find the one with the highest card
+        highest_pile_idx = 0
+        highest_rank_idx = -1
+        for idx, pile in enumerate(discard_piles):
+            if len(pile) > 0:
+                top_card = pile[-1]  # Top card is last in the list
+                try:
+                    rank_idx = deck.ranks.index(top_card.rank)
+                    if rank_idx > highest_rank_idx:
+                        highest_rank_idx = rank_idx
+                        highest_pile_idx = idx
+                except Exception:
+                    pass
+        
+        if highest_rank_idx >= 0:
+            logger.debug(f"No open piles - covering highest card at pile {highest_pile_idx} (rank: {discard_piles[highest_pile_idx][-1].rank})")
+            return highest_pile_idx
+        
+        # Rule 3: Pick randomly (fallback, shouldn't normally reach here)
+        choice = random.randint(0, 3)
+        logger.debug(f"Picking random discard pile: {choice}")
+        return choice
+
     def find_moves(self, board):
         """Return list of (action, value, location) legal moves based on current board state.
         We try to simulate the move validation logic in `Game.Board.move` and `playCard`.
@@ -111,10 +154,9 @@ class Agent:
         # If no moves, consider discarding a hand card to any discard pile (0..3)
         if len(player.hand) > 0:
             for card in player.hand:
-                for d in range(4):
-                    append_move('discard', card, d, source='hand')
-                    # Prefer lower-numbered discard pile; break to avoid flooding
-                    break
+                # Find best discard pile: open (empty) > highest card > random
+                target_pile = self.find_best_discard_pile(player.discard, deck)
+                append_move('discard', card, target_pile, source='hand')
                 break
 
         # If no moves at all, consider 'deal' to draw cards if allowed

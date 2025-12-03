@@ -74,7 +74,7 @@ class Board:
     def startGame(self):
         self.deck.shuffle()
 
-        for i in range(0,2):
+        for i in range(0,7):
             self.playerOne.goal.append(self.deck.deal())
             index = len(self.playerOne.goal) - 1
             self.playerOne.goal[index].rect.x = 25
