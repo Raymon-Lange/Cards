@@ -4,7 +4,6 @@ Simple agent that connects to the Cards server and plays moves.
 This agent uses a greedy-then-random policy:
 - If there's a legal move for a centre stack for a card from hand/goal/discard, play it.
 - Otherwise discard the lowest priority card in hand to a discard pile (0..3).
-- If no cards and the server didn't deal automatically: call deal::
 
 Usage
 -----
@@ -159,9 +158,6 @@ class Agent:
                 append_move('discard', card, target_pile, source='hand')
                 break
 
-        # If no moves at all, consider 'deal' to draw cards if allowed
-        if len(moves) == 0:
-            append_move('deal', '', 0, source=None)
 
         return moves
 
