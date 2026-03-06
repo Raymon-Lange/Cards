@@ -367,7 +367,8 @@ class Display:
             
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                running = False
+                pygame.quit()
+                exit()
             for button in self.optionsButtons:
                 button.handle_event(event)
         
@@ -437,7 +438,8 @@ class Display:
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                running = False
+                pygame.quit()
+                exit()
             for button in self.menuButtons:
                 button.handle_event(event)
         pygame.display.flip()
