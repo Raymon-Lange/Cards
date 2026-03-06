@@ -5,15 +5,7 @@ from Network import Network
 from Game import *
 import sys,os
 
-# Create the window
-window = pygame.display.set_mode((800, 600))
 logger = logging.getLogger("Display")
-
-# Set the background color
-window.fill((0, 100, 0))
-
-# Load background
-background = pygame.image.load("assets/background.png")
 
 # Colors
 
@@ -126,16 +118,17 @@ class GameState(Enum):
 class Display:
 
     def __init__(self):
-        self.window = window
-        self.game = Board(0)
         pygame.init()
         pygame.mixer.init()
+        self.window = pygame.display.set_mode((800, 600))
+        self.game = Board(0)
         pygame.display.set_caption("Spite and Malice")
         
         self.playerId = 1
         deck = Deck()
 
         self.cardImages = {}
+        self.background = pygame.image.load("assets/background.png")
         self.otherPlayerCard = pygame.image.load(join("assets", "backs", "BackRed.png"))
 
         for suit in deck.suits:
@@ -296,7 +289,7 @@ class Display:
         rect = pygame.Rect(540, 10, 800-540, 200)
         white = (255, 255, 255)
 
-        pygame.draw.rect(window, white, rect,5,25)
+        pygame.draw.rect(self.window, white, rect,5,25)
 
         text = "You are \nPlayer {}".format(self.playerId+1)
         text_surface = self.font.render(text, True, white)
@@ -365,7 +358,7 @@ class Display:
                     exit()
 
     def drawOptionsScreen(self):
-        self.window.blit(background, (0, 0))
+        self.window.blit(self.background, (0, 0))
 
         for button in self.optionsButtons:
             button.draw(self.window)
@@ -434,7 +427,7 @@ class Display:
     # Menu Screen Section 
     ########################################
     def drawLoadingScreen(self):
-        self.window.blit(background, (0, 0))
+        self.window.blit(self.background, (0, 0))
         mouse_pos = pygame.mouse.get_pos()
 
         for button in self.menuButtons:
