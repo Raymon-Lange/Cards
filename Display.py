@@ -379,7 +379,7 @@ class Display:
 
     def toggle_sound(self, state):
         logger.info("Sound On" if state else "Sound Off")
-        self.muted = not self.muted
+        self.muted = not state
         if self.muted:
             self.volume = 0
         else:
