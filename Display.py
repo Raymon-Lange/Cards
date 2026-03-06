@@ -510,15 +510,19 @@ class Display:
         self.activeCard = None
         self.orgX = 0
         self.orgY = 0
+        last_poll = 0
 
         while self.state == GameState.PLAYING:
             clock.tick(60)
 
-            if self.game == None:
+            if self.game is None:
                 self.game = self.network.send("get")
 
-            if self.game.currentTurn != self.playerId and self.game.winner == None:
-                self.game = self.network.send("get")
+            now = pygame.time.get_ticks()
+            if self.game.currentTurn != self.playerId and self.game.winner is None:
+                if now - last_poll >= 500:
+                    self.game = self.network.send("get")
+                    last_poll = now
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
