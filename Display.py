@@ -17,14 +17,23 @@ BLACK = (0, 0, 0)
 GREY = (200, 200, 200)
 DARK_GREY = (100, 100, 100)
 
+_shared_font = None
+
+def _get_font():
+    global _shared_font
+    if _shared_font is None:
+        _shared_font = pygame.font.Font(
+            os.path.join("assets", "font", "PressStart2P-vaV7.ttf"), 16
+        )
+    return _shared_font
+
 # Button class
 class Button:
     def __init__(self, text, x, y, width, height, callback):
         self.text = text
         self.rect = pygame.Rect(x, y, width, height)
         self.callback = callback
-        self.assets_dir = os.path.join("assets", "font","PressStart2P-vaV7.ttf")
-        self.font = pygame.font.Font(self.assets_dir, 16)
+        self.font = _get_font()
         self.bg_color = BUTTON_COLOR
         self.text_color =  WHITE
         self.border_color = BLACK
@@ -78,8 +87,7 @@ class Slider:
         self.value = initial
         self.dragging = False
         self.on_change = on_change
-        self.assets_dir = os.path.join("assets", "font","PressStart2P-vaV7.ttf")
-        self.font = pygame.font.Font(self.assets_dir, 16)
+        self.font = _get_font()
         self.update_slider_pos()
 
     def update_slider_pos(self):
@@ -138,8 +146,7 @@ class Display:
                 self.cardImages.update({key : image})
 
 
-        self.assets_dir = os.path.join("assets", "font","PressStart2P-vaV7.ttf")
-        self.font = pygame.font.Font(self.assets_dir, 16)
+        self.font = _get_font()
 
         box_rect = pygame.Rect((800 // 2) - 200, (600 // 2) - 100, 300, 100)
         button_rect = pygame.Rect(box_rect.centerx - 40, box_rect.bottom - 40, 80, 30)
