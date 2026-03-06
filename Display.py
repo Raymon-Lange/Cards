@@ -592,11 +592,11 @@ class Display:
 
             if data:
                 self.game = self.network.send(data)
+                self.cardDrop.play()
             else:
                 self.activeCard.move(self.orgX, self.orgY)
 
             self.activeCard = None
-            self.cardDrop.play()
 
     def handle_mouse_motion(self, rel):
         if self.activeCard:
