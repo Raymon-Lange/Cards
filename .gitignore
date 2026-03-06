@@ -6,3 +6,5 @@ lib64
 venv
 pyvenv.cfg
 *.log
+logs/*.log
+.env

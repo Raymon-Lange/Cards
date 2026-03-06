@@ -27,15 +27,9 @@ os.environ.setdefault('SDL_VIDEODRIVER', os.environ.get('SDL_VIDEODRIVER', 'dumm
 
 from Network import Network
 from Game import Card
+from log_setup import setup_logging
 
-logger = logging.getLogger("Agent")
-# Allow DEBUG/INFO/WARNING via environment variable LOGLEVEL; default INFO
-loglevel = os.getenv('LOGLEVEL', 'INFO').upper()
-try:
-    level = getattr(logging, loglevel)
-except Exception:
-    level = logging.INFO
-logging.basicConfig(level=level, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = setup_logging("agent")
 
 
 class Agent:

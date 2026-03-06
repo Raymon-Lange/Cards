@@ -3,9 +3,10 @@ import logging
 from enum import Enum, auto
 from Network import Network
 from Game import *
+from log_setup import setup_logging
 import sys,os
 
-logger = logging.getLogger("Display")
+logger = setup_logging("display")
 
 # Colors
 
@@ -250,9 +251,9 @@ class Display:
         # Draw the field
         x = 50
         y += ySpaceing
-        
+
         for card in self.game.field:
-            x += 20 + 71 
+            x += 20 + 71
             if len(card) == 0:
                 pygame.draw.rect(self.window, (0, 255, 0), (x,y,71,94), 2)
             else:
@@ -526,16 +527,18 @@ class Display:
                 self.game = self.network.send("get")
 
             now = pygame.time.get_ticks()
-            if self.game.currentTurn != self.playerId and self.game.winner is None:
+            if self.game is not None and self.game.currentTurn != self.playerId and self.game.winner is None:
                 if now - last_poll >= 500:
-                    self.game = self.network.send("get")
+                    result = self.network.send("get")
+                    if result is not None:
+                        self.game = result
                     last_poll = now
 
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     pygame.quit()
                     return
-                
+
                 for button in self.playingButtons:
                     button.handle_event(event)
 
@@ -551,10 +554,10 @@ class Display:
 
             self.drawBoard()
 
-            if not self.game.ready:    
+            if self.game is not None and not self.game.ready:
                 self.drawNoficationBox("Waiting for a\nPlayer to Join")
 
-            if self.game.winner != None:
+            if self.game is not None and self.game.winner is not None:
                 self.drawNoficationBox("Player {} Won!".format(self.game.winner), self.ok_button)
 
             # Update the window
