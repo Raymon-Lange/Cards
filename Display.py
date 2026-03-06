@@ -568,7 +568,7 @@ class Display:
 
     def try_select_card_from_discard(self, discard_piles, pos):
         for pile in discard_piles:
-            if pile and pile[0].rect.collidepoint(pos):
+            if pile and pile[-1].rect.collidepoint(pos):
                 card = pile[-1]
                 self.set_active_card(card)
                 logger.debug("Clicked on discard %s", card)
