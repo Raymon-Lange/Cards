@@ -203,6 +203,8 @@ class Display:
         self.window.blit(rotateImage, card.rect)
 
     def drawBoard(self):
+        if self.game is None:
+            return
 
         #STEP: Repaint the background
         self.window.fill((0,100,0))
@@ -297,7 +299,7 @@ class Display:
         text_rect.center = (550+((800-540)//2), 35)
         self.window.blit(text_surface, text_rect)
 
-        if self.game == None:
+        if self.game is None:
             return
 
         text = "Current Turn \n Player {}".format(self.game.currentTurn+1)
@@ -598,8 +600,6 @@ class Display:
         if self.activeCard:
             self.activeCard.rect.move_ip(rel)
 
-# Create the instance of the main class
-main_class = Display()
-
-# Run the main loop
-main_class.run()
+if __name__ == "__main__":
+    main_class = Display()
+    main_class.run()
