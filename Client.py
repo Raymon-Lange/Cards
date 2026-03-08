@@ -20,7 +20,7 @@ def drawBoard():
 def main():
     run = True
     n = Network()
-    playerId = n.getP()
+    playerId = n.getId()
     logger = logging.getLogger("Client")
     logger.info("You are player %s", playerId)
 
