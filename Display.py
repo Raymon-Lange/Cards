@@ -28,6 +28,16 @@ def _get_font():
         )
     return _shared_font
 
+_small_font = None
+
+def _get_small_font():
+    global _small_font
+    if _small_font is None:
+        _small_font = pygame.font.Font(
+            os.path.join("assets", "font", "PressStart2P-vaV7.ttf"), 8
+        )
+    return _small_font
+
 # Button class
 class Button:
     def __init__(self, text, x, y, width, height, callback):
@@ -117,6 +127,81 @@ class Slider:
 
 
 
+class ChatWidget:
+    PADDING = 4
+    MSG_HEIGHT = 22
+    BG_COLOR = (0, 70, 0)
+    BORDER_COLOR = (255, 255, 255)
+    INPUT_BG = (0, 50, 0)
+
+    def __init__(self, x, y, w, h_msgs, input_h):
+        self.msg_rect = pygame.Rect(x, y, w, h_msgs)
+        self.input_rect = pygame.Rect(x, y + h_msgs + 5, w - 57, input_h)
+        self.send_rect = pygame.Rect(x + w - 55, y + h_msgs + 5, 55, input_h)
+        self.text = ""
+        self.focused = False
+        self._cursor_visible = True
+        self._cursor_timer = 0
+
+    def handle_event(self, event):
+        """Returns message string to send, or None."""
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self.focused = (
+                self.input_rect.collidepoint(event.pos) or
+                self.send_rect.collidepoint(event.pos)
+            )
+            if self.send_rect.collidepoint(event.pos):
+                return self._submit()
+
+        if event.type == pygame.KEYDOWN and self.focused:
+            if event.key == pygame.K_RETURN:
+                return self._submit()
+            elif event.key == pygame.K_BACKSPACE:
+                self.text = self.text[:-1]
+            else:
+                if len(self.text) < 60:
+                    self.text += event.unicode
+        return None
+
+    def _submit(self):
+        msg = self.text.strip()
+        self.text = ""
+        return msg if msg else None
+
+    def draw(self, surface, messages, now):
+        if now - self._cursor_timer > 500:
+            self._cursor_visible = not self._cursor_visible
+            self._cursor_timer = now
+
+        font = _get_small_font()
+        pygame.draw.rect(surface, self.BG_COLOR, self.msg_rect)
+        pygame.draw.rect(surface, self.BORDER_COLOR, self.msg_rect, 1)
+
+        visible = self.msg_rect.height // self.MSG_HEIGHT
+        recent = messages[-visible:] if len(messages) > visible else messages
+        y = self.msg_rect.bottom - self.MSG_HEIGHT
+        for msg in reversed(recent):
+            label = f"{msg['name']}: {msg['text']}"
+            surf = font.render(label[:38], True, WHITE)
+            surface.blit(surf, (self.msg_rect.x + self.PADDING, y))
+            y -= self.MSG_HEIGHT
+
+        pygame.draw.rect(surface, self.INPUT_BG, self.input_rect)
+        pygame.draw.rect(surface, self.BORDER_COLOR, self.input_rect, 1)
+        display_text = self.text
+        if self.focused and self._cursor_visible:
+            display_text += "|"
+        txt_surf = font.render(display_text[-24:], True, WHITE)
+        surface.blit(txt_surf, (self.input_rect.x + self.PADDING, self.input_rect.y + self.PADDING))
+
+        mouse_pos = pygame.mouse.get_pos()
+        send_color = HOVER_COLOR if self.send_rect.collidepoint(mouse_pos) else BUTTON_COLOR
+        pygame.draw.rect(surface, send_color, self.send_rect)
+        pygame.draw.rect(surface, self.BORDER_COLOR, self.send_rect, 1)
+        s = font.render("SEND", True, WHITE)
+        surface.blit(s, s.get_rect(center=self.send_rect.center))
+
+
 class GameState(Enum):
     MENU = auto()
     PLAYING = auto()
@@ -178,6 +263,8 @@ class Display:
 
         self.cardshuffle = pygame.mixer.Sound(join("assets", "sounds", "cardsShuffling.wav"))
         self.cardshuffle.set_volume(self.volume)
+
+        self.chat_widget = ChatWidget(540, 215, 260, 310, 35)
 
         self.state = GameState.MENU
 
@@ -288,12 +375,18 @@ class Display:
         x = 50
 
         for card in range(0,5):
-            x += 20 + 71 
+            x += 20 + 71
             if len(self.game.playerTwo.hand) > card:
                 if self.playerId == 1:
                     self.drawCard(self.game.playerTwo.hand[card])
-                else: 
+                else:
                     self.window.blit(self.otherPlayerCard, self.game.playerTwo.hand[card])
+
+        self.chat_widget.draw(
+            self.window,
+            self.game.chat_messages if self.game else [],
+            pygame.time.get_ticks()
+        )
 
     def drawInfoBox(self):
         rect = pygame.Rect(540, 10, 800-540, 200)
@@ -543,8 +636,14 @@ class Display:
                     button.handle_event(event)
 
 
+                msg = self.chat_widget.handle_event(event)
+                if msg:
+                    player_name = f"Player {self.playerId + 1}"
+                    self.game = self.network.send(f"chat:{player_name}:{msg}")
+
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.handle_mouse_down(event.pos)
+                    if not self.chat_widget.input_rect.collidepoint(event.pos) and not self.chat_widget.send_rect.collidepoint(event.pos):
+                        self.handle_mouse_down(event.pos)
 
                 if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                     self.handle_mouse_up()

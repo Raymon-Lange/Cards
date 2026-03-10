@@ -21,6 +21,7 @@ class Board:
         self.deck = Deck(2)
         self.field = [[],[],[],[]]
         self.dump = []
+        self.chat_messages = []
 
 
     def connected(self):
@@ -33,7 +34,7 @@ class Board:
         
         playerId = int(playerId)
 
-        action, value, location = data.split(':')
+        action, value, location = data.split(':', 2)
 
         if action == "deal":
             self.dealPlayer(playerId)
@@ -46,6 +47,10 @@ class Board:
         if action == "move":
             self.move(value, location, playerId)
             self.checkField()
+        if action == "chat":
+            self.chat_messages.append({"name": value, "text": location})
+            if len(self.chat_messages) > 100:
+                self.chat_messages.pop(0)
 
     def checkField(self):
         for pile in self.field:
