@@ -174,8 +174,8 @@ class ChatWidget:
             self._cursor_timer = now
 
         font = _get_small_font()
-        pygame.draw.rect(surface, self.BG_COLOR, self.msg_rect)
-        pygame.draw.rect(surface, self.BORDER_COLOR, self.msg_rect, 1)
+        pygame.draw.rect(surface, self.BG_COLOR, self.msg_rect, 0, 25)
+        pygame.draw.rect(surface, self.BORDER_COLOR, self.msg_rect, 5, 25)
 
         visible = self.msg_rect.height // self.MSG_HEIGHT
         recent = messages[-visible:] if len(messages) > visible else messages
@@ -187,7 +187,7 @@ class ChatWidget:
             y -= self.MSG_HEIGHT
 
         pygame.draw.rect(surface, self.INPUT_BG, self.input_rect)
-        pygame.draw.rect(surface, self.BORDER_COLOR, self.input_rect, 1)
+        pygame.draw.rect(surface, self.BORDER_COLOR, self.input_rect, 5)
         display_text = self.text
         if self.focused and self._cursor_visible:
             display_text += "|"
@@ -197,7 +197,7 @@ class ChatWidget:
         mouse_pos = pygame.mouse.get_pos()
         send_color = HOVER_COLOR if self.send_rect.collidepoint(mouse_pos) else BUTTON_COLOR
         pygame.draw.rect(surface, send_color, self.send_rect)
-        pygame.draw.rect(surface, self.BORDER_COLOR, self.send_rect, 1)
+        pygame.draw.rect(surface, self.BORDER_COLOR, self.send_rect, 5)
         s = font.render("SEND", True, WHITE)
         surface.blit(s, s.get_rect(center=self.send_rect.center))
 
