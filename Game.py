@@ -22,7 +22,21 @@ class Board:
         self.field = [[],[],[],[]]
         self.dump = []
         self.chat_messages = []
+        self.names = ["Player 1", "Player 2"]
+        # Bumped on every accepted change so clients can drop stale/duplicate
+        # snapshots (several threads may broadcast the same or older state).
+        self.version = 0
 
+    def reset(self):
+        """Start a fresh game on this board, keeping id, names, chat and version."""
+        names, chat, version = self.names, self.chat_messages, self.version
+        self.__init__(self.id)
+        self.names, self.chat_messages, self.version = names, chat, version + 1
+        self.startGame()
+
+    def setName(self, playerId, name):
+        self.names[playerId] = name
+        self.version += 1
 
     def connected(self):
         return self.ready
@@ -31,26 +45,149 @@ class Board:
         return self.currentTurn
     
     def play(self,data, playerId):
-        
+        """Apply a client command. Returns False if the command was rejected.
+
+        Commands are "action:value:location". For move/discard the location is
+        the pile index, optionally followed by ":<source>" where source is
+        "hand", "goal" or "discard0".."discard3" (needed because two decks
+        means two cards can share an id like "5 of Hearts").
+        """
         playerId = int(playerId)
 
         action, value, location = data.split(':', 2)
 
+        if action in ("move", "discard"):
+            if not self.isLegal(action, value, location, playerId):
+                logging.getLogger("Game").warning(
+                    "Rejected illegal command %r from player %s", data, playerId)
+                return False
+
         if action == "deal":
             self.dealPlayer(playerId)
         if action == "start":
-            self.startGame()
+            if not self.ready:
+                self.startGame()
         if action == "discard":
-            self.discard(value, location, playerId)
+            self.discard(value, location.split(':')[0], playerId)
             self.currentTurn = (self.currentTurn + 1) % 2
             self.dealPlayer(self.currentTurn)
         if action == "move":
-            self.move(value, location, playerId)
+            pile, _, source = location.partition(':')
+            self.move(value, pile, playerId, source or None)
             self.checkField()
         if action == "chat":
-            self.chat_messages.append({"name": value, "text": location})
+            # ids let clients count unread messages even once old ones are dropped
+            last_id = self.chat_messages[-1].get("id", 0) if self.chat_messages else 0
+            self.chat_messages.append({"id": last_id + 1, "player": playerId, "name": value, "text": location})
             if len(self.chat_messages) > 100:
                 self.chat_messages.pop(0)
+        self.version += 1
+        return True
+
+    # ── Rules ────────────────────────────────────────────────────────────────
+
+    def _player(self, playerId):
+        return self.playerOne if playerId == 0 else self.playerTwo
+
+    def _sources(self, playerId):
+        """Yield (source, card) for every card the player may play onto the field."""
+        player = self._player(playerId)
+        for card in player.hand:
+            yield "hand", card
+        if player.goal:
+            yield "goal", player.goal[0]
+        for i, pile in enumerate(player.discard):
+            if pile:
+                yield f"discard{i}", pile[-1]
+
+    def fieldAccepts(self, rank, pileIndex):
+        """Empty pile takes an Ace; otherwise the next rank. Kings are wild."""
+        if rank == "King":
+            return True
+        return self.deck.ranks.index(rank) == len(self.field[pileIndex])
+
+    def isLegal(self, action, value, location, playerId):
+        """Rank-based validation for move/discard, independent of screen layout."""
+        if not self.ready or self.winner is not None or self.currentTurn != playerId:
+            return False
+        pile, _, source = str(location).partition(':')
+        try:
+            pile = int(pile)
+        except ValueError:
+            return False
+        if not 0 <= pile <= 3:
+            return False
+
+        if action == "discard":
+            return any(str(card) == value for card in self._player(playerId).hand)
+
+        if action == "move":
+            for src, card in self._sources(playerId):
+                if str(card) == value and (not source or src == source):
+                    return self.fieldAccepts(card.rank, pile)
+            return False
+
+        return False
+
+    def legalTargets(self, playerId):
+        """Map (source, cardId) -> list of targets like "field:2" / "discard:0"."""
+        targets = {}
+        if not self.ready or self.winner is not None or self.currentTurn != playerId:
+            return targets
+        for src, card in self._sources(playerId):
+            t = [f"field:{i}" for i in range(4) if self.fieldAccepts(card.rank, i)]
+            if src == "hand":
+                t += [f"discard:{i}" for i in range(4)]
+            targets[(src, str(card))] = t
+        return targets
+
+    def _field_card(self, d, card, position):
+        """Kings are wild: on a field pile a King stands for the rank at its position."""
+        if card.rank == "King":
+            d["playedAs"] = self.deck.ranks[position]
+        return d
+
+    def to_view(self, playerId):
+        """JSON-safe snapshot of what `playerId` is allowed to see."""
+        me, opp = self._player(playerId), self._player(1 - playerId)
+        targets = self.legalTargets(playerId)
+
+        def c(card, source=None):
+            d = {"id": str(card), "rank": card.rank, "suit": card.suit}
+            if source is not None:
+                d["source"] = source
+                d["targets"] = targets.get((source, str(card)), [])
+            return d
+
+        return {
+            "version": self.version,
+            "playerId": playerId,
+            "names": list(self.names),
+            "ready": self.ready,
+            "currentTurn": self.currentTurn,
+            # Board.winner is 1-based ("Player 1"); expose the 0-based id too
+            "winner": None if self.winner is None else self.winner - 1,
+            "deckCount": len(self.deck.cards),
+            "field": [[self._field_card(c(card), card, n) for n, card in enumerate(pile)]
+                      for pile in self.field],
+            "me": {
+                "hand": [c(card, "hand") for card in me.hand],
+                "goalTop": c(me.goal[0], "goal") if me.goal else None,
+                "goalCount": len(me.goal),
+                "discard": [
+                    [c(card, f"discard{i}" if n == len(pile) - 1 else None)
+                     for n, card in enumerate(pile)]
+                    for i, pile in enumerate(me.discard)
+                ],
+            },
+            "opponent": {
+                "handCount": len(opp.hand),
+                "goalTop": c(opp.goal[0]) if opp.goal else None,
+                "goalCount": len(opp.goal),
+                "discard": [[c(card) for card in pile] for pile in opp.discard],
+            },
+            "chat": list(self.chat_messages[-50:]),
+        }
 
     def checkField(self):
         for pile in self.field:
@@ -98,105 +235,97 @@ class Board:
         self.dealPlayer(self.currentTurn)
 
         self.ready = True
+        self.version += 1  # a dealt game must never look like the waiting snapshot
+
+    def _refill_deck(self):
+        """Refill an empty deck so dealing never pops from an empty list.
+
+        First from completed piles (the dump). If there are none, every card
+        is in hands, discard piles and unfinished field piles: then the
+        unfinished field piles are shuffled back in (they restart from Ace),
+        so the game can go on instead of crashing.
+        """
+        log = logging.getLogger("Game")
+        if self.dump:
+            cards, self.dump = self.dump, []
+            log.info("Deck empty: reshuffled %d completed-pile cards", len(cards))
+        else:
+            cards = [card for pile in self.field for card in pile]
+            for pile in self.field:
+                pile.clear()
+            if cards:
+                log.info("Deck and dump empty: reshuffled %d cards from the field piles", len(cards))
+        random.shuffle(cards)
+        self.deck.cards = cards + self.deck.cards
+
+    def drawCard(self):
+        """Take the top card of the deck, refilling it first; None if no card exists anywhere."""
+        if not self.deck.cards:
+            self._refill_deck()
+        return self.deck.deal() if self.deck.cards else None
 
     def dealPlayer(self, playerId):
-        if playerId == 0 and self.winner == None:
-            while len(self.playerOne.hand) != 5:
-                self.playerOne.hand.append(self.deck.deal())
+        """Fill the player's hand up to five cards (fewer only if no cards are left to draw)."""
+        if self.winner is not None:
+            return
+        player = self._player(playerId)
+        hand_y = 50 if playerId == 0 else 470
+        while len(player.hand) < 5:
+            card = self.drawCard()
+            if card is None:
+                break
+            player.hand.append(card)
 
-            for num, card in enumerate(self.playerOne.hand):
-                index = num
-                x = 140 + (81 * index)
-                y = 50
-                card.rect.x = x
-                card.rect.y = y
-        if playerId == 1 and self.winner == None:
-            while len(self.playerTwo.hand) != 5:
-                self.playerTwo.hand.append(self.deck.deal())
-
-            for num, card in enumerate(self.playerTwo.hand):
-                index = num
-                x = 140 + (81 * index)
-                y = 470
-                card.rect.x = x
-                card.rect.y = y
+        for num, card in enumerate(player.hand):
+            card.rect.x = 140 + (81 * num)
+            card.rect.y = hand_y
 
     def discard(self, value, location , playerId):
         if playerId == 0:
-            x = 80
-            y = 155
-        for card in self.playerOne.hand:
-                if str(card) == value:
-                    x += 91 * (int(location)+1)
-                    card.move(x,y)
-                    self.playerOne.discard[int(location)].append(card)
-                    self.playerOne.hand.remove(card)
-        if playerId == 1:
-            x = 80
-            y = 365
-            for card in self.playerTwo.hand:
-                if str(card) == value:
-                    x += 91 * (int(location)+1)
-                    card.move(x,y)
-                    self.playerTwo.discard[int(location)].append(card)
-                    self.playerTwo.hand.remove(card)
+            discard_y = 155
+            hand_y = 50
+            hand = self.playerOne.hand
+            discard_piles = self.playerOne.discard
+        else:
+            discard_y = 365
+            hand_y = 470
+            hand = self.playerTwo.hand
+            discard_piles = self.playerTwo.discard
 
-    def move(self, value, location, playerId):
-        if playerId == 0:
-            x = 50
-            y = 260
-            for card in self.playerOne.hand:
-                if str(card) == value:
-                    x += 91 * (int(location)+1)
-                    card.move(x,y)
-                    self.field[int(location)].append(card)
-                    self.playerOne.hand.remove(card)
-                    
-            x = 50        
-            if str(self.playerOne.goal[0]) == value:
-                card = self.playerOne.goal[0]
-                x += 91 * (int(location)+1)
-                card.move(x,y)
-                self.field[int(location)].append(card)
-                self.playerOne.goal.remove(card)
+        for card in hand:
+            if str(card) == value:
+                discard_x = 80 + 91 * (int(location) + 1)
+                card.move(discard_x, discard_y)
+                discard_piles[int(location)].append(card)
+                hand.remove(card)
+                break
 
-            x = 50
-            for discardPile in self.playerOne.discard:
-                if len(discardPile) > 0:
-                        card = discardPile[len(discardPile)-1]
-                        if str(card) == value:
-                            x += 91 * (int(location)+1)
-                            card.move(x,y)
-                            self.field[int(location)].append(card)
-                            discardPile.remove(card)
-                        
-        if playerId == 1:
-            x = 50
-            y = 260
-            for card in self.playerTwo.hand:
-                if str(card) == value:
-                    x += 91 * (int(location)+1)
-                    card.move(x,y)
-                    self.field[int(location)].append(card)
-                    self.playerTwo.hand.remove(card)
+        for num, card in enumerate(hand):
+            card.rect.x = 140 + (81 * num)
+            card.rect.y = hand_y
 
-            x = 50
-            if str(self.playerTwo.goal[0]) == value:
-                card = self.playerTwo.goal[0]
-                x += 91 * (int(location)+1)
-                card.move(x,y)
-                self.field[int(location)].append(card)
-                self.playerTwo.goal.remove(card)
+    def move(self, value, location, playerId, source=None):
+        """Move exactly one card with id `value` onto field pile `location`.
 
-            x = 50
-            for discardPile in self.playerTwo.discard:
-                if len(discardPile) > 0:
-                        card = discardPile[len(discardPile)-1]
-                        if str(card) == value:
-                            x += 91 * (int(location)+1)
-                            card.move(x,y)
-                            self.field[int(location)].append(card)
-                            discardPile.remove(card)
+        Looks in hand, then goal top, then discard tops (or only in `source`
+        when given). Stops after the first match: with two decks the same id
+        can appear in several places.
+        """
+        player = self._player(playerId)
+        pile = int(location)
+        for src, card in list(self._sources(playerId)):
+            if str(card) != value or (source and src != source):
+                continue
+            if src == "hand":
+                player.hand.remove(card)
+            elif src == "goal":
+                player.goal.pop(0)
+            else:
+                player.discard[int(src[len("discard"):])].pop()
+            card.move(50 + 91 * (pile + 1), 260)
+            self.field[pile].append(card)
+            return True
+        return False
 
     def playCard(self, card):
 

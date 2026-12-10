@@ -310,6 +310,7 @@ def test_play_start_sets_ready():
 
 def test_play_discard_flips_current_turn():
     board = make_board()
+    board.ready = True  # play() only accepts moves in a started game
     board.currentTurn = 0
     board.playerOne.hand.append(Card('Hearts', '5'))
     board.play('discard:5 of Hearts:0', 0)
@@ -318,6 +319,7 @@ def test_play_discard_flips_current_turn():
 
 def test_play_discard_deals_to_next_player():
     board = make_board()
+    board.ready = True  # play() only accepts moves in a started game
     board.currentTurn = 0
     board.playerOne.hand.append(Card('Hearts', '5'))
     board.play('discard:5 of Hearts:0', 0)
@@ -326,6 +328,7 @@ def test_play_discard_deals_to_next_player():
 
 def test_play_move_triggers_check_field_winner_detection():
     board = make_board()
+    board.ready = True  # play() only accepts moves in a started game
     board.playerOne.goal = [Card('Clubs', '5')]
     board.playerTwo.goal = []                      # checkField will detect winner=2
     board.playerOne.hand.append(Card('Hearts', 'Ace'))

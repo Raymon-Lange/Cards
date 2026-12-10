@@ -15,60 +15,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from Network import Network
 
 
-@pytest.fixture(scope='module')
-def server_process():
-    """Start the server as a subprocess for the duration of the test module.
-
-    Yields the subprocess.Popen object so tests can interact with it, and then
-    ensures the process is terminated at teardown.
-    """
-    # Create a temporary directory to use for logs (avoid permission issues)
-    temp_dir = tempfile.mkdtemp(prefix='cards_test_')
-    log_path = os.path.join(temp_dir, 'server_test.log')
-
-    env = os.environ.copy()
-    env['LOG_PATH'] = log_path
-    # Use a dummy video driver to avoid opening windows when pygame is imported by the Server process
-    env['SDL_VIDEODRIVER'] = env.get('SDL_VIDEODRIVER', 'dummy')
-    # Use the same python interpreter to run the server script
-    python_exec = sys.executable
-
-    # Run server script in unbuffered mode so logs are immediate
-    server_script = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'Server.py'))
-    process = subprocess.Popen([python_exec, '-u', server_script], cwd=os.path.dirname(server_script), env=env,
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-
-    # Wait for server to start accepting connections (make several attempts)
-    start_time = time.time()
-    timeout = 5
-    connected = False
-    while time.time() - start_time < timeout:
-        try:
-            sock = socket.create_connection(('127.0.0.1', 5550), timeout=0.5)
-            sock.close()
-            connected = True
-            break
-        except Exception:
-            time.sleep(0.1)
-
-    if not connected:
-        # Dump logs to stderr for debugging when server didn't start
-        out, err = process.communicate(timeout=1)
-        # Clean up and fail
-        shutil.rmtree(temp_dir)
-        process.kill()
-        raise RuntimeError(f"Server failed to start in {timeout} seconds. stdout: {out}\nstderr: {err}")
-
-    try:
-        yield process
-    finally:
-        # Terminate server process and cleanup
-        try:
-            process.terminate()
-            process.wait(timeout=2)
-        except Exception:
-            process.kill()
-        shutil.rmtree(temp_dir)
+# The `server_process` fixture lives in tests/conftest.py
 
 
 @pytest.fixture

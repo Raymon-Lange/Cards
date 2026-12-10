@@ -31,10 +31,29 @@ from log_setup import setup_logging
 
 logger = setup_logging("agent")
 
+POLICIES = ['greedy', 'random', 'goal-seeking']
+RANKS = ["Ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Jack", "Queen", "King"]
+
+
+def rank_of(card_id):
+    """'5 of Hearts' -> '5'"""
+    return card_id.split(' of ')[0]
+
+
+def format_command(action, value, location, source=None):
+    """Build the server command for a move tuple (shared by send_move and offline play)."""
+    data = f"{action}:{value}:{location}" if value is not None else f"{action}::"
+    if action == 'move' and source:
+        # Tell the server which pile the card comes from (two decks => duplicate ids)
+        data += ':' + source.replace('discard_', 'discard')
+    return data
+
 
 class Agent:
-    def __init__(self, policy='greedy', retry_delay=0.05, max_retries=20):
-        self.n = Network(max_retries=max_retries, retry_delay=retry_delay)
+    def __init__(self, policy='greedy', retry_delay=0.05, max_retries=20, network=None):
+        # `network` lets the server run the agent in-process (see bot.py): any
+        # object with getId() and send(cmd) -> Board works.
+        self.n = network if network is not None else Network(max_retries=max_retries, retry_delay=retry_delay)
         self.player_id = self.n.getId()
         self.policy = policy
         logger.info(f"Agent connected as player {self.player_id}")
@@ -158,6 +177,8 @@ class Agent:
     def pick_move(self, moves, board):
         if not moves:
             return None
+        if self.policy == 'goal-seeking':
+            return self.pick_goal_seeking(moves, board)
         if self.policy == 'random':
             choice = random.choice(moves)
             logger.debug(f"Agent selected (random) move {choice[0]}:{choice[1]}:{choice[2]} from {choice[3]}")
@@ -192,8 +213,118 @@ class Agent:
         logger.debug(f"Agent selected fallback move {first[0]}:{first[1]}:{first[2]} from {first[3]}")
         return first
 
+    # ── goal-seeking policy ─────────────────────────────────────────────────
+    # Like greedy it plays the goal card whenever it can, but when it can't it
+    # works towards it: it builds the field pile it can bring to the goal
+    # card's rank *this turn*, saves Kings for that, avoids moves that make the
+    # opponent's goal card playable, and chooses its discard instead of always
+    # dropping the first hand card.
+
+    def _players(self, board):
+        me_id = int(self.player_id) if self.player_id is not None else 0
+        me = board.playerOne if me_id == 0 else board.playerTwo
+        opp = board.playerTwo if me_id == 0 else board.playerOne
+        return me, opp
+
+    @staticmethod
+    def _helps_opponent(move, board, opp):
+        """True if the move leaves a field pile needing exactly the opponent's goal card."""
+        if not opp.goal or opp.goal[0].rank == 'King':
+            return False  # a King goal is always playable; nothing to deny
+        pile = board.field[int(move[2])]
+        after = len(pile) + 1
+        if after >= 12:
+            return False  # pile completes and is cleared
+        return RANKS[after] == opp.goal[0].rank
+
+    def _chain_move(self, field_moves, board, me):
+        """Next move of a pile we can bring up to the goal card's rank this turn, if any."""
+        goal_idx = RANKS.index(me.goal[0].rank)
+        # Cards usable this turn: the hand and the discard-pile tops (deeper cards ignored).
+        usable = list(me.hand) + [pile[-1] for pile in me.discard if pile]
+        kings = sum(1 for c in usable if c.rank == 'King')
+        have = {}
+        for c in usable:
+            if c.rank != 'King':
+                have[c.rank] = have.get(c.rank, 0) + 1
+
+        best = None
+        for i, pile in enumerate(board.field):
+            needed = [RANKS[r] for r in range(len(pile), goal_idx)]
+            if not needed:
+                continue  # either the goal fits already, or the pile is past it
+            missing = sum(1 for r in set(needed) if have.get(r, 0) < needed.count(r))
+            if missing <= kings and (best is None or len(needed) < best[1]):
+                best = (i, len(needed))
+        if best is None:
+            return None
+
+        pile_idx, _ = best
+        wanted = RANKS[len(board.field[pile_idx])]
+        on_pile = [m for m in field_moves if int(m[2]) == pile_idx]
+        for source_kind in ('hand', 'discard_'):
+            for m in on_pile:
+                if rank_of(m[1]) == wanted and m[3].startswith(source_kind):
+                    return m
+        kings_on_pile = [m for m in on_pile if rank_of(m[1]) == 'King']
+        # Prefer a King from a discard pile: it uncovers the card below it.
+        kings_on_pile.sort(key=lambda m: 0 if m[3].startswith('discard_') else 1)
+        return kings_on_pile[0] if kings_on_pile else None
+
+    def _choose_discard(self, me):
+        """Pick (card, pile) to end the turn: stack equal/descending, keep Kings, don't bury low cards."""
+        candidates = [c for c in me.hand if c.rank != 'King'] or list(me.hand)
+        best, best_score = None, None
+        for card in candidates:
+            ci = RANKS.index(card.rank)
+            for i, pile in enumerate(me.discard):
+                if not pile:
+                    score = 1.0
+                else:
+                    ti = RANKS.index(pile[-1].rank)
+                    if ti == ci:
+                        score = 3.0           # same rank: both come off together later
+                    elif ti == ci + 1:
+                        score = 2.5           # descending run, e.g. 7 on an 8
+                    else:
+                        score = -(12 - ti) / 12  # burying a low (soon playable) card hurts most
+                score += ci / 24              # prefer getting rid of high cards
+                if best_score is None or score > best_score:
+                    best, best_score = (card, i), score
+        if best is None:
+            return None
+        card, pile_idx = best
+        return ('discard', str(card), str(pile_idx), 'hand')
+
+    def pick_goal_seeking(self, moves, board):
+        me, opp = self._players(board)
+        field_moves = [m for m in moves if m[0] == 'move']
+
+        # 1. Goal card playable: play it, preferably where it doesn't help the opponent.
+        goal_moves = [m for m in field_moves if m[3] == 'goal']
+        if goal_moves:
+            safe = [m for m in goal_moves if not self._helps_opponent(m, board, opp)]
+            return random.choice(safe or goal_moves)
+
+        # 2. Build towards the goal card if we can get there this turn.
+        if me.goal:
+            chain = self._chain_move(field_moves, board, me)
+            if chain:
+                return chain
+
+        # 3. Other safe moves without Kings; hand first (an empty hand draws 5 new cards).
+        safe = [m for m in field_moves
+                if rank_of(m[1]) != 'King' and not self._helps_opponent(m, board, opp)]
+        for source_kind in ('hand', 'discard_'):
+            options = [m for m in safe if m[3].startswith(source_kind)]
+            if options:
+                return random.choice(options)
+
+        # 4. End the turn with a chosen discard.
+        return self._choose_discard(me)
+
     def send_move(self, action, value, location, source=None):
-        data = f"{action}:{value}:{location}" if value is not None else f"{action}::"
+        data = format_command(action, value, location, source)
         # source indicates whether this card came from 'goal', 'hand', or 'discard_N'
         origin = source or 'unknown'
         # Describe the target (field or discard pile) in a human-friendly way
@@ -250,7 +381,7 @@ class Agent:
 
 def main():
     parser = argparse.ArgumentParser(description='Agent that connects to Cards server and plays')
-    parser.add_argument('--policy', default='greedy', choices=['greedy', 'random'], help='Policy for making moves')
+    parser.add_argument('--policy', default='greedy', choices=POLICIES, help='Policy for making moves')
     parser.add_argument('--delay', default=0.3, type=float, help='Loop delay (seconds) between board polls')
     parser.add_argument('--loglevel', default=None, help='Set log level (DEBUG, INFO, WARNING, ERROR)')
     args = parser.parse_args()

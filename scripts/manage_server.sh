@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CLI to manage the Docker server container for Cards
-# Usage: manage_server.sh start|stop|status|build|restart|logs [--name NAME] [--image IMAGE] [--port PORT]
+# Usage: manage_server.sh start|stop|status|build|restart|logs [--name NAME] [--image IMAGE] [--port PORT] [--web-port PORT]
 
 set -uo pipefail
 
@@ -12,7 +12,9 @@ RESET='\033[0m'
 CONTAINER_NAME="cards-server"
 IMAGE_NAME="cards-server"
 DOCKERFILE="Dockerfile"
-PORT="5550"
+PORT="5550"      # host port for TCP clients (pygame, Agent.py)
+WS_PORT="5551"   # browser WebSocket; the web client expects 5551 on the same host
+WEB_PORT="8080"  # host port for the web page
 LOG_PATH="/app/server.log"
 
 print_help() {
@@ -31,7 +33,8 @@ Commands:
 Options:
   --name NAME  Override the container name (default cards-server)
   --image IMG  Override the image name (default cards-server)
-  --port PORT  Override the host -> container port (default 5550)
+  --port PORT  Host port for TCP clients, mapped to the container's 5550 (default 5550)
+  --web-port PORT  Host port for the web page, mapped to the container's 8080 (default 8080)
   --log-path PATH  Override the LOG_PATH environment variable passed to the container (default /app/server.log)
   --dockerfile DOCKERFILE  Path to Dockerfile (default Dockerfile)
 
@@ -98,8 +101,9 @@ start_container() {
   fi
 
   color_echo "${YELLOW}" "Running new container ${CONTAINER_NAME} using image ${IMAGE_NAME}..."
-  if docker run -d --name "${CONTAINER_NAME}" -e LOG_PATH="${LOG_PATH}" -p "${PORT}:${PORT}" "${IMAGE_NAME}" >/dev/null; then
-    color_echo "${GREEN}" "Container ${CONTAINER_NAME} started and listening on port ${PORT}"
+  if docker run -d --name "${CONTAINER_NAME}" -e LOG_PATH="${LOG_PATH}" \
+      -p "${PORT}:5550" -p "${WS_PORT}:5551" -p "${WEB_PORT}:8080" "${IMAGE_NAME}" >/dev/null; then
+    color_echo "${GREEN}" "Container ${CONTAINER_NAME} started: TCP ${PORT}, WebSocket ${WS_PORT}, web http://localhost:${WEB_PORT}"
     return 0
   else
     color_echo "${RED}" "Failed to run container ${CONTAINER_NAME}"
@@ -190,6 +194,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --port)
       PORT="$2"; shift 2
+      ;;
+    --web-port)
+      WEB_PORT="$2"; shift 2
       ;;
     --log-path)
       LOG_PATH="$2"; shift 2

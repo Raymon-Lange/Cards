@@ -1,2 +1,3 @@
 pygame-ce
 pytest
+websockets>=13

@@ -1,4 +1,3 @@
-version: '3.8'
 services:
   server:
     build:
@@ -6,9 +5,13 @@ services:
       dockerfile: Dockerfile
     container_name: cards-server
     ports:
-      - "5550:5550"
+      - "5550:5550"                 # pygame client and Agent.py (TCP)
+      - "5551:5551"                 # browser WebSocket: the web page expects port 5551
+      - "${WEB_PORT:-8080}:8080"    # web page: http://<host>:8080 (set WEB_PORT to change)
     environment:
       - SDL_VIDEODRIVER=dummy
       - PYGAME_HIDE_SUPPORT_PROMPT=1
       - LOG_PATH=/app/server.log
+      - SERVE_WEB=1
+      - BOT_POLICY=${BOT_POLICY:-goal-seeking}   # greedy | random | goal-seeking
     restart: unless-stopped

@@ -8,3 +8,13 @@ venv/
 env/
 build/
 dist/
+
+# web client: dependencies and build output are made inside the image
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+# local runtime files
+logs/
+*.log
+server.pid
