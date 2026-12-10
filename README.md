@@ -1,235 +1,199 @@
 # Spite and Malice
 
-Welcome to the Cards repository! This project is a simple implementation of a card game. The code provides a foundation for various card games, and it currently includes the game "Spite and Malice." Feel free to explore, modify, and use the code for your own projects or to learn more about game development.
+A two-player Spite and Malice card game. You can play it in the browser, in a Pygame desktop client, or against an AI bot. One Python server (`Server.py`) holds the rules, checks every move, and pairs players. Browser and desktop players share the same queue, so they can play each other.
 
-## Getting Started
+- **Browser client** (`web/`): Vite + TypeScript. Drag and drop or tap-to-play, works on phones held sideways, and supports reconnect, rematch, chat and sound.
+- **Desktop client** (`Client.py`): Pygame GUI that talks to the server over TCP.
+- **AI agent** (`Agent.py`): plays as a normal client, or inside the server for browser bot games.
+- **Landing page** (`site/`): a static showcase page for the game.
 
-To get started with this codebase, follow these steps:
+Requires Python 3.9+ and Node 22 for the browser client. Run all commands below from this folder (`Cards/Cards`).
 
-1. **Clone the Repository:**
-   ```bash
-   git clone https://github.com/Raymon-Lange/Cards.git
+## Quick start
 
-
-2.  **Install Pygame:**
-  Ensure you have Python and [pip](https://pip.pypa.io/en/stable/installation/) installed. Then, install Pygame using the following command:
-  ```bash
-  pip install pygame-ce
-
-  ```
-3. **Run the Game:**
-## Server
-
-This project includes a TCP-based server implementation in `Server.py` which manages game sessions. Below are ways to run the server: locally for development, or inside Docker for a headless, reproducible deployment.
-
-### Run the server locally (development)
-
-1. Create and activate a virtual environment (optional but recommended):
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-2. Install the project dependencies:
-```bash
-pip install -r requirements.txt
-```
-3. For headless execution (no display), set the SDL video driver to dummy and start the server:
-```bash
-export SDL_VIDEODRIVER=dummy
-python3 Server.py
-```
-
-This will start the server and bind to 0.0.0.0:5550 by default.
-
-### Run the server in Docker (headless)
-
-You can run `Server.py` inside a Docker container without a graphical display (the server doesn't need any UI). The repository includes a Dockerfile and Docker Compose configuration that will install dependencies and run the server.
-
-Build the image:
-```bash
-docker build -t cards-server -f Dockerfile .
-```
-
-Run the container directly:
-```bash
-docker run -p 5550:5550 --name cards-server cards-server
-```
-
-Or use docker-compose:
+### Docker (everything in one container)
 ```bash
 docker compose up --build
 ```
+Then open `http://<host>:8080` in a browser. The container serves:
 
-The server listens on port `5550` by default; you can connect a client to <host-ip>:5550. If needed, you can remap the host port when running:
+| Port | What |
+|---|---|
+| 5550 | TCP: desktop client and `Agent.py` |
+| 5551 | WebSocket: the browser client (the page always connects to `<page host>:5551`) |
+| 8080 | The browser page (set `WEB_PORT=8081` to use a different host port) |
+
+### Local development
 ```bash
-docker run -d -p 5551:5550 --name cards-server cards-server  # expose container port 5550 on host 5551
-```
-
-Notes:
-- The image installs `pygame` as a dependency for the game logic. To keep the container headless we set `SDL_VIDEODRIVER=dummy` so pygame doesn't require a display.
-- The server logs to `server.log` inside the container. Use `docker logs cards-server` to view console output (or `docker cp` to retrieve the file).
-  - If you run the container with a non-root runtime user, the `Dockerfile` ensures the `/app` directory and `server.log` are owned by that runtime user so the server can write logs. If you still see permission errors when running the container, ensure any host volumes mounted into `/app` are writable by the container user or run the container as a user with proper access.
-  - You can customize the logging path using the `LOG_PATH` environment variable. In Dockerfile and docker-compose the default is `/app/server.log`. To override, pass LOG_PATH on the `docker run` command or set it in `docker-compose.yml`.
-
-    Example:
-    ```bash
-    docker run -e LOG_PATH=/tmp/cards-server.log -p 5550:5550 --name cards-server cards-server
-    ```
-
-  Logging behavior
-  ----------------
-  - The server will try to create and write to `LOG_PATH` on startup; if it cannot, it will diagnose the issue and **fallback to `/tmp/server.log`**. The server emits a warning message (printed to stdout and `docker logs`) when this occurs and logs the effective path. This helps debugging bind/permission issues when using host-mounted volumes or custom `LOG_PATH` values.
-
-CLI helper script
------------------
-There's a helper script in `scripts/manage_server.sh` which provides a small CLI to build, start, stop, and view logs for the server container. It prints green on success and red on failure to help you quickly see status.
-
-Examples:
-```bash
-# Build the image
-Cards/scripts/manage_server.sh build
-
-# Start the server (will build the image if missing)
-Cards/scripts/manage_server.sh start
-
-# Stop and remove the server container
-Cards/scripts/manage_server.sh stop
-
-# Check status
-Cards/scripts/manage_server.sh status
-
-# Follow logs
-Cards/scripts/manage_server.sh logs
-```
-
-You can override default settings with flags:
-- --name NAME for container name
-- --image IMAGE for image name
-- --port PORT for port mapping
-- --dockerfile DOCKERFILE to supply a Dockerfile path
-
-Security/notes:
-- If you want to change the server listen port, edit `Server.py` and update the `port` value. Alternatively, you can map the internal port to a different host port using Docker run or docker compose port remapping.
-- When running on production hosts, ensure the Docker daemon is managed and firewalls allow the chosen port.
-
-## Running tests
-
-This project uses `pytest` for integration tests. A new integration test has been added at `tests/test_server_integration.py` that starts the server as a subprocess and connects two clients to validate the socket protocol and game startup behavior.
-
-To run the tests locally:
-
-1. Create and activate a virtual environment (recommended):
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-2. Install dependencies (including pytest):
-```bash
+python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
+
+export SDL_VIDEODRIVER=dummy   # headless: no display needed for the server
+python3 Server.py              # TCP 5550 + WebSocket 5551
 ```
-3. Run the test:
+
+Then, in another terminal, play in one of these ways:
 ```bash
-export SDL_VIDEODRIVER=dummy
-python -m pytest -q tests/test_server_integration.py
+# Desktop client (needs a display, so don't set SDL_VIDEODRIVER=dummy here)
+python3 Client.py
+
+# Browser client with hot reload: http://localhost:5173
+cd web && npm install && npm run dev
+
+# Or build the browser client and let Server.py serve it on :8080
+cd web && npm install && npm run build && cd ..
+SERVE_WEB=1 python3 Server.py
 ```
 
-Alternatively you can use the provided helper script to create a virtual environment and run the server integration tests:
+The desktop client connects to `localhost:5550` (see `Network.py`).
 
+## Server
+
+`Server.py` runs three listeners in one process:
+- **TCP `:5550`**: clients send plain-text commands and get back a pickled `Board`.
+- **WebSocket `:5551`**: browsers send `join:<bot|pvp>:<name>` or `resume:<token>`, then the same commands. The server pushes a JSON view of the board after every change, and that view hides the opponent's hand and the deck.
+- **HTTP `:8080`**: serves `web/dist`, only when `SERVE_WEB=1`.
+
+Every `move`/`discard` is checked on the server, and illegal commands are rejected. If a browser drops, it keeps its seat for 60 seconds and can resume. A TCP disconnect ends the game straight away. For the design and protocol details, see [`doc/WEB_PORT.md`](doc/WEB_PORT.md).
+
+### Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `TCP_PORT` | `5550` | TCP listener port |
+| `WS_PORT` | `5551` | WebSocket listener port |
+| `WEB_PORT` | `8080` | Static page port (with `SERVE_WEB=1`) |
+| `SERVE_WEB` | unset | Set to `1` to serve `web/dist` |
+| `RECONNECT_GRACE` | `60` | Seconds a dropped browser keeps its seat |
+| `BOT_POLICY` | `goal-seeking` | Policy of the in-server bot: `greedy`, `random` or `goal-seeking` |
+| `BOT_DELAY` | `0.8` | Seconds between the bot's moves |
+| `LOG_PATH` | `server.log` | Log file; falls back to `/tmp/server.log` if it can't be written |
+| `SDL_VIDEODRIVER` | | Set to `dummy` when running without a display |
+
+### Docker details
+
+Use `docker compose up --build` (above), or build and run the image yourself:
 ```bash
-scripts/run_server_tests.sh
+docker build -t cards-server .
+docker run -p 5550:5550 -p 5551:5551 -p 8080:8080 --name cards-server cards-server
 ```
 
-Options:
-- `--reuse-venv` - reuse `./venv` instead of recreating it
-- `--no-install` - skip installing requirements
+The Dockerfile builds the browser client in a Node stage, then runs `Server.py` as a non-root user with `SDL_VIDEODRIVER=dummy` and `SERVE_WEB=1`. To use a different host port, remap the TCP port or the page port, e.g. `-p 6000:5550` or `-p 8081:8080`. **Keep the WebSocket on host port 5551**, because the page expects it there.
 
-## Building and pushing Docker images
+Logging: the server writes to `LOG_PATH` (`/app/server.log` in the container) and also to stdout, so `docker logs cards-server` shows it too. If `LOG_PATH` can't be written, for example because of a host volume with the wrong owner, the server prints a warning and falls back to `/tmp/server.log`.
 
-There's a helper script to build and push the Docker image for this project. It detects the next `1.X` version, builds the image, and pushes the new version tag (and optionally `latest`).
+### Helper scripts
 
+`scripts/manage_server.sh` builds, starts, stops, and shows status and logs for the container:
+```bash
+scripts/manage_server.sh build
+scripts/manage_server.sh start      # builds the image if it's missing
+scripts/manage_server.sh stop
+scripts/manage_server.sh status
+scripts/manage_server.sh logs
+```
+Options: `--name NAME`, `--image IMAGE`, `--port PORT` (host port for TCP 5550), `--web-port PORT` (host port for the page), `--log-path PATH`, `--dockerfile FILE`.
+
+`scripts/build_and_push_docker.sh` finds the next `1.X` version, then builds and pushes the image:
 ```bash
 scripts/build_and_push_docker.sh --image raymonlange/cards-server --yes
 ```
+`--dry-run` shows the commands without running them, and `--git-tag` also creates a `v1.X` git tag.
 
-Use `--dry-run` to preview the commands without making changes, and `--git-tag` to create a `v1.X` tag in git.
+## AI agent
 
-## Running an agent
+The agent connects as an ordinary TCP client:
+```bash
+python3 Agent.py --policy goal-seeking --delay 0.3
+```
 
-You can run a built-in simple agent that connects to the server and plays moves automatically.
+| Policy | Behavior |
+|---|---|
+| `greedy` | Default for `Agent.py`. Prefers any move to the field. |
+| `random` | Picks a random legal move. |
+| `goal-seeking` | Looks for plays that empty its goal pile. Wins about 68% of games against `greedy`. Default for the browser bot. |
 
-First, start the server locally:
+To play it yourself, start the server, then `Client.py` and `Agent.py`. They get paired with each other.
+
+To compare policies offline (no server, seats alternate each game):
+```bash
+python3 scripts/compare_policies.py goal-seeking greedy --games 500
+```
+
+## Running tests
 
 ```bash
 export SDL_VIDEODRIVER=dummy
-python3 Server.py
+python -m pytest -q tests/                          # all Python tests
+python -m pytest -q tests/test_rules.py             # a single file
 ```
 
-Then run the agent from the project root (optionally specifying a policy):
+| File | Covers |
+|---|---|
+| `test_game.py` | Core `Game.py` logic |
+| `test_rules.py` | Move validation, Kings, duplicate cards, per-player views, reset, deck refills |
+| `test_server_integration.py` | Starts `Server.py` and pairs two TCP clients |
+| `test_ws_integration.py` | WebSocket bot and online games, pairing with TCP, resume, rematch, leave, chat |
+| `test_agent_goal_move.py`, `test_agent_pick_move.py`, `test_agent_goal_seeking.py` | Agent move selection (no server needed) |
 
+The integration tests start their own server, so port 5550 must be free.
+
+Helper scripts that create or reuse `./venv` and then run pytest (options: `--reuse-venv`, `--no-install`, extra pytest args):
 ```bash
-./venv/bin/python3 Agent.py --policy greedy --delay 0.3
+scripts/run_server_tests.sh
+scripts/run_game_tests.sh
 ```
 
-The agent supports two simple policies:
-- `greedy` (default): prefers moves that play to the field.
-- `random`: selects a random legal move.
+Browser client tests:
+```bash
+cd web && npm test           # Vitest unit tests
+scripts/run_web_tests.sh     # from Cards/: type-check, unit tests, build, Playwright smoke test
+```
+The Playwright test starts its own server on ports 15550, 15551 and 18080, so a dev server can keep running. Set `PYTHON=` to an interpreter that has `requirements.txt` installed.
 
-Tip: Start a human client (GUI) and an agent, then play against the agent.
+## Rules
 
-The test will start a temporary server instance and connect two `Network` clients to ensure player IDs are assigned and that the game starts correctly. Ensure port `5550` is free before running the integration test.
+### Objective
+Be the first to get rid of all the cards in your **goal pile** by playing them to the **field**.
 
-
-
-
-## Rules and Instructions
-
-## Objective
-Be the first to get rid of all the cards in your **goal pile** by playing them to the **Field **.
-
-## Setup
-Each player has:
-- A **Goal pile** (cards face-down; only the top card is playable).
+### Setup
+The game uses **two standard decks** (104 cards). Each player has:
+- A **goal pile** of 7 cards. Only the top card is playable.
 - A **hand** of up to 5 cards.
 - Up to **4 discard stacks** for temporary card storage.
 
-The **field area** can have up to **4 center stacks** at a time.
+The **field** has up to **4 shared stacks** in the centre.
 
-## How to Play
-- Only the **top card** of your goal pile can be played at any time.
-- To start a center stack, you must play an **Ace** (or a **King used as Ace**).
+### How to play
+- Start a field stack with an **Ace** (or a **King** used as an Ace).
 - Field stacks build **upward in order**: Ace ➔ 2 ➔ 3 ➔ … ➔ Queen.
 - Suits **do not** matter.
 
 You can:
-- Play cards from your **hand**, **top of goal pile**, or **top of discard stacks** to field stacks.
-- **Discard** cards from your hand to discard stacks (maximum of 4 discard stacks).
+- Play cards from your **hand**, the **top of your goal pile**, or the **top of a discard stack** to the field.
+- **Discard** one card from your hand to a discard stack, which ends your turn.
 
 You **cannot**:
 - Move cards between discard stacks.
-- Move cards from a field stack elsewhere.
+- Move cards off a field stack.
 - Play goal cards to discard stacks.
 
-## Special Rules
-- **Kings are wild**:
-  - They can act as the next needed card on a field stack.
-  - You can discard them into a discard stack without committing their value.
+### Special rules
+- **Kings are wild.** On the field a King stands for the next card the stack needs, and it is shown as that rank. You can also discard a King without giving it a value.
+- **Empty hand:** if you play all five cards in your hand without discarding, you draw 5 more and keep going.
+- **Completed stacks:** playing a Queen (or a King as a Queen) completes a stack. Its 12 cards are set aside and later shuffled back into the deck.
+- **Running out of cards (house rule):** if the deck and the set-aside cards are both empty, the unfinished field stacks are shuffled back into the deck, so the game can continue.
 
-- If you **finish all five cards in your hand** without discarding to a discard stack:
-  - Immediately **draw 5 more cards** and continue your turn.
-
-- If you **complete** a center stack by playing a **Queen** (or a King acting as Queen):
-- The field stack will reset to zero, and cards will be shuffled into the deck
-
-## Turn Flow
-1. If you have **fewer than 5 cards** in your hand, **draw cards** to bring your hand up to 5.
-2. **Make as many plays as you can** to field stacks.
-3. Once you **discard** to a discard stack, **your turn ends**.
+### Turn flow
+1. At the start of your turn, your hand is filled back up to 5 cards.
+2. **Make as many plays as you can** to the field.
+3. **Discard** one card to a discard stack to end your turn.
 4. Players **alternate turns**.
 
-## Winning
-The first player to **empty their goal pile** wins!
+### Starting player
+The player whose top goal card is **lower** goes first, with Ace lowest and King highest. On a tie, the second player starts.
 
-## Starting Player
-The player whose **goal pile top card is higher** goes first.
+### Winning
+The first player to **empty their goal pile** wins. In the browser you can then press **Rematch**: against the bot it starts straight away, and online both players must press it.
 
 Have fun playing Spite and Malice, and happy coding!
