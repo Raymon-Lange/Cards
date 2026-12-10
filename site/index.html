@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spite & Malice — The Card Game</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav class="nav">
+    <span class="nav-logo">S&M</span>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#how-to-play">How to Play</a></li>
+      <li><a href="#gallery">Gallery</a></li>
+      <li><a href="#play">Play</a></li>
+    </ul>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-bg-cards" id="bgCards"></div>
+    <div class="hero-content">
+      <p class="hero-eyebrow">A classic card game, reimagined</p>
+      <h1 class="hero-title">Spite<span class="amp">&</span>Malice</h1>
+      <p class="hero-subtitle">
+        The two-player card race, now in your browser. Take on the bot or
+        challenge a friend online — on desktop or a phone held sideways.
+      </p>
+      <div class="hero-cta">
+        <!-- When the game is hosted: set href to its URL and remove the "Soon" badge -->
+        <a href="#play" class="btn btn-primary">Play in browser <span class="btn-badge">Soon</span></a>
+        <a href="https://github.com/Raymon-Lange/Cards" class="btn btn-secondary" target="_blank">View on GitHub</a>
+      </div>
+      <div class="hero-gif-wrap">
+        <img src="assets/gameplay.gif" alt="Gameplay animation" class="hero-gif" />
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="features" id="features">
+    <div class="container">
+      <h2 class="section-title">Features</h2>
+      <div class="feature-grid">
+
+        <div class="feature-card">
+          <div class="feature-icon">🌐</div>
+          <h3>Play in Your Browser</h3>
+          <p>No install. Drag and drop or tap-tap to play, with legal moves highlighted. Works on desktop and on phones held sideways.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🤖</div>
+          <h3>A Bot That Plays to Win</h3>
+          <p>The new <strong>goal-seeking</strong> bot hunts for plays that empty its goal pile, and beats the old greedy bot in 68% of games.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">⚔️</div>
+          <h3>Online 2-Player</h3>
+          <p>Get paired with another player in seconds. Browser and desktop players share one queue, so they can play each other.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🔄</div>
+          <h3>Drop Out, Jump Back In</h3>
+          <p>Refresh the page or lose signal and you have 60 seconds to rejoin the same game. When it ends, hit <strong>Rematch</strong>.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🛡️</div>
+          <h3>Fair Play</h3>
+          <p>The server checks every move and never sends you your opponent's hand or the deck order.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">💬</div>
+          <h3>Chat &amp; Sound</h3>
+          <p>Trash-talk while you play, with card-drop and shuffle sounds (mute and volume included).</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🎮</div>
+          <h3>Desktop Client</h3>
+          <p>Prefer an app? The original Pygame client is still here, with click-to-play cards and its own chat panel.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🐳</div>
+          <h3>One Docker Container</h3>
+          <p>The game server, the WebSocket and the browser page all ship together. One command brings it all up.</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW TO PLAY -->
+  <section class="how-to-play" id="how-to-play">
+    <div class="container">
+      <h2 class="section-title">How to Play</h2>
+      <p class="section-sub">Race to empty your goal pile. Think fast — your opponent wants to do the same.</p>
+
+      <div class="rules-grid">
+
+        <div class="rule-step">
+          <div class="step-num">01</div>
+          <h3>Setup</h3>
+          <p>Each player gets a <em>goal pile</em> (face-down, only the top card is playable), a <em>hand</em> of 5 cards, and up to 4 personal <em>discard stacks</em>.</p>
+        </div>
+
+        <div class="rule-step">
+          <div class="step-num">02</div>
+          <h3>The Field</h3>
+          <p>Up to 4 shared <em>field stacks</em> sit in the centre. Start a stack with an Ace; build upward (Ace → 2 → 3 → … → Queen). Suits don't matter.</p>
+        </div>
+
+        <div class="rule-step">
+          <div class="step-num">03</div>
+          <h3>Your Turn</h3>
+          <p>Play as many cards as you like from your hand, goal pile, or discard stacks to the field. When you're ready (or stuck), discard one card to end your turn.</p>
+        </div>
+
+        <div class="rule-step">
+          <div class="step-num">04</div>
+          <h3>Kings are Wild</h3>
+          <p>A King counts as whatever the next card on a field stack needs to be — powerful, but use them wisely.</p>
+        </div>
+
+        <div class="rule-step">
+          <div class="step-num">05</div>
+          <h3>Completed Stacks</h3>
+          <p>Play a Queen (or a King acting as Queen) to complete a stack. Those 12 cards are shuffled back into the deck — keeping the game alive.</p>
+        </div>
+
+        <div class="rule-step">
+          <div class="step-num">06</div>
+          <h3>Win Condition</h3>
+          <p>First player to empty their goal pile wins. Block, plan, and be <em>spiteful</em>.</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- CARD SHOWCASE -->
+  <section class="card-showcase">
+    <div class="container">
+      <h2 class="section-title">The Cards</h2>
+      <p class="section-sub">Standard 52-card deck with custom pixel-art styling.</p>
+      <div class="card-fan" id="cardFan"></div>
+    </div>
+  </section>
+
+  <!-- GALLERY -->
+  <section class="gallery" id="gallery">
+    <div class="container">
+      <h2 class="section-title">Gallery</h2>
+      <div class="gallery-grid">
+        <div class="gallery-item">
+          <img src="assets/screenshot-early-game.png" alt="Game in progress — early game" />
+          <p class="gallery-caption">Early game — both players building their field stacks</p>
+        </div>
+        <div class="gallery-item">
+          <img src="assets/screenshot-mid-game.png" alt="Game in progress — mid game" />
+          <p class="gallery-caption">Mid game — goal piles shrinking, discard stacks filling up</p>
+        </div>
+        <div class="gallery-item gallery-gif">
+          <img src="assets/gameplay.gif" alt="Animated gameplay" />
+          <p class="gallery-caption">Simulated move sequence — field stacks completing in action</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section class="architecture">
+    <div class="container">
+      <h2 class="section-title">Architecture</h2>
+      <div class="arch-diagram">
+        <div class="arch-node web">Browser Client<br/><small>TypeScript · WebSocket</small></div>
+        <div class="arch-arrow">⟷</div>
+        <div class="arch-node server">Game Server<br/><small>Python · rules &amp; rooms</small></div>
+        <div class="arch-arrow">⟷</div>
+        <div class="arch-node client">Desktop Client<br/><small>Pygame · TCP</small></div>
+      </div>
+      <p class="arch-note">One Python server holds the rules and checks every move. Browsers connect over WebSocket and desktop clients over TCP, and both join the same pairing queue. Bot games run the AI agent inside the server.</p>
+    </div>
+  </section>
+
+  <!-- PLAY -->
+  <section class="play-cta" id="play">
+    <div class="container">
+      <h2 class="section-title">Ready to Play?</h2>
+      <p class="section-sub">The browser version is going online soon. No download, no sign-up: open the page and deal.</p>
+      <!-- When the game is hosted: set href to its URL and remove the "Soon" badge -->
+      <a href="#play" class="btn btn-primary">Play in browser <span class="btn-badge">Soon</span></a>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <p class="footer-logo">Spite &amp; Malice</p>
+    <p>Built with Python · TypeScript · WebSockets · Pygame · Docker</p>
+    <p><a href="https://github.com/Raymon-Lange/Cards" target="_blank">github.com/Raymon-Lange/Cards</a></p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
