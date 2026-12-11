@@ -88,6 +88,7 @@ Copy this plan into the repo as `Cards/Cards/doc/HOSTING_PLAN.md`, next to `WEB_
 - The Cards README links to `https://fire-hive.com/cards/` instead of carrying its own page.
 
 ## Phase D (after prod is up and stable): stats to flightstats
+> **Status (2026-12-11): built, not switched on.** The reviewed plan is [`STATS_PLAN.md`](STATS_PLAN.md) and replaces the sketch below.
 Deferred: do this only once cards.fire-hive.com is live and verified.
 
 1. **Stats reporter (Cards repo):** new file `stats_reporter.py`, standard library only.

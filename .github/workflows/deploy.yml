@@ -65,14 +65,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Short commit sha
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           # Behind nginx the page opens wss://cards.fire-hive.com/ws
+          # APP_VERSION goes with each play-stats run
           build-args: |
             VITE_WS_URL=/ws
+            APP_VERSION=${{ env.SHORT_SHA }}
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}

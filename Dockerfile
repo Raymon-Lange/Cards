@@ -62,6 +62,10 @@ COPY --from=web /src/web/dist /app/web/dist
 # The non-root user owns /app, so file logging still works if LOG_PATH is set
 RUN chown -R appuser:appuser /app
 
+# Reported to flightstats as the app version; CI passes the short commit sha
+ARG APP_VERSION=
+ENV APP_VERSION=${APP_VERSION}
+
 # TCP clients (pygame, Agent.py), browser WebSocket, web page
 EXPOSE 5550 5551 8080
 

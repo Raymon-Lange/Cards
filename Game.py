@@ -69,11 +69,13 @@ class Board:
                 self.startGame()
         if action == "discard":
             self.discard(value, location.split(':')[0], playerId)
+            self._player(playerId).discards += 1
             self.currentTurn = (self.currentTurn + 1) % 2
             self.dealPlayer(self.currentTurn)
         if action == "move":
             pile, _, source = location.partition(':')
             self.move(value, pile, playerId, source or None)
+            self._player(playerId).cards_to_field += 1
             self.checkField()
         if action == "chat":
             # ids let clients count unread messages even once old ones are dropped
@@ -389,7 +391,10 @@ class Player:
         self.hand = []
         self.discard = [[],[],[],[]]
         self.goal = []
-    
+        # play stats, reported by Server.py (see stats_reporter.py)
+        self.cards_to_field = 0
+        self.discards = 0
+
     def __str__(self):
         playerInfo = "Player: {}\nCurrent Goal: {}\nCards left: {}\n".format(self.name, self.goal[0], len(self.goal))
 
