@@ -19,8 +19,11 @@ def _load_env():
 def setup_logging(name, level=None):
     env = _load_env()
 
-    log_dir = os.environ.get('LOG_DIR', env.get('LOG_DIR', 'logs'))
-    os.makedirs(log_dir, exist_ok=True)
+    # LOG_DIR set to "-" or empty means stdout only (used in Docker)
+    log_dir = os.environ.get('LOG_DIR', env.get('LOG_DIR', 'logs')).strip()
+    to_file = log_dir not in ('', '-')
+    if to_file:
+        os.makedirs(log_dir, exist_ok=True)
 
     raw_level = os.environ.get('LOGLEVEL', env.get('LOGLEVEL', 'INFO')).upper()
     log_level = level or getattr(logging, raw_level, logging.INFO)
@@ -35,10 +38,11 @@ def setup_logging(name, level=None):
         sh.setFormatter(fmt)
         root.addHandler(sh)
 
-    timestamp = datetime.now().strftime("%m%d%y_%H_%M")
-    log_file = os.path.join(log_dir, f"{name}_{timestamp}.log")
-    fh = logging.FileHandler(log_file)
-    fh.setFormatter(fmt)
-    root.addHandler(fh)
+    if to_file:
+        timestamp = datetime.now().strftime("%m%d%y_%H_%M")
+        log_file = os.path.join(log_dir, f"{name}_{timestamp}.log")
+        fh = logging.FileHandler(log_file)
+        fh.setFormatter(fmt)
+        root.addHandler(fh)
 
     return logging.getLogger(name)

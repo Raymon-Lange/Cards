@@ -1,17 +1,29 @@
+# Production compose for the hive (cards LXC). CI copies this file and scripts/
+# to /home/deploy/cards and runs scripts/deploy.sh. For a local build use
+# docker-compose.dev.yml instead.
 services:
   server:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: cards-server
-    ports:
-      - "5550:5550"                 # pygame client and Agent.py (TCP)
-      - "5551:5551"                 # browser WebSocket: the web page expects port 5551
-      - "${WEB_PORT:-8080}:8080"    # web page: http://<host>:8080 (set WEB_PORT to change)
-    environment:
-      - SDL_VIDEODRIVER=dummy
-      - PYGAME_HIDE_SUPPORT_PROMPT=1
-      - LOG_PATH=/app/server.log
-      - SERVE_WEB=1
-      - BOT_POLICY=${BOT_POLICY:-goal-seeking}   # greedy | random | goal-seeking
+    image: ghcr.io/raymon-lange/cards:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:3001:8080"   # web page, behind the LXC's nginx (/)
+      - "127.0.0.1:3002:5551"   # browser WebSocket, behind the LXC's nginx (/ws)
+      - "5550:5550"             # pygame client, LAN only (the router doesn't forward it)
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - frontend
+
+networks:
+  frontend:
+    external: true

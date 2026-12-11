@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards production architecture</title>
+<meta name="claude:search" content="C4 model architecture document for hosting the Spite and Malice card game in production. Shows a C1 system context diagram and a C2 container diagram grouped by host, with tables of containers and ports, key request flows and trust boundaries. Styled like a newspaper graphics page with hand-drawn SVG box-and-arrow diagrams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+/* VOICE work: a technical reference for the operator, calm and exact
+   IDEA a newspaper graphics-desk explainer of how a request reaches the game
+   PICTURE two hand-drawn C4 diagrams: context, then containers grouped by host
+   COLOUR pale pink ground, ink, teal for the Cards system, claret for later work (Phase D)
+   TYPE Libre Franklin 800 for headings, Libre Franklin for text
+   LAYOUT finding and C1 diagram on the first screen, then C2, tables, flows; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e4);--mute:light-dark(#5b4f4a,#b8a9a2);--panel:light-dark(#fff6f3,#271e1a);--rule:light-dark(#d9b9ae,#4a3a33);--teal:light-dark(#0d7680,#3fb3bc);--claret:light-dark(#990f3d,#e0567f);--onteal:light-dark(#ffffff,#0b1d1f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+.lede{font-size:19px;max-width:68ch;margin:0 0 10px}
+.note{color:var(--mute);font-size:14px;margin:0}
+.note b{color:var(--claret)}
+nav.scroll{display:flex;gap:6px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:6px max(5vw,16px);background:var(--panel)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:6px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--bg);outline:2px solid var(--teal)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+section{border-top:1px solid var(--rule)}
+p{max-width:70ch}
+figure{margin:18px 0 0}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+.scroll{overflow-x:auto}
+.dg{display:block;width:100%;height:auto;color:var(--ink)}
+.dg1{min-width:760px}
+.dg2{min-width:900px}
+.dg text{font-family:"Libre Franklin",system-ui,sans-serif;fill:currentColor;font-size:12.5px}
+.dg .t{font-weight:800;font-size:15px}
+.dg .s{fill:var(--mute)}
+.dg .lab{font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.dg .box{fill:var(--panel);stroke:currentColor;stroke-width:1.2}
+.dg .ppl{fill:var(--bg);stroke:currentColor;stroke-width:1.2;stroke-dasharray:none}
+.dg .sys{fill:var(--teal);stroke:none}
+.dg .sys+text,.dg .on{fill:var(--onteal)}
+.dg .bnd{fill:none;stroke:var(--mute);stroke-width:1;stroke-dasharray:5 4}
+.dg .bndt{font-size:12px;font-weight:600;fill:var(--mute)}
+.dg .later{fill:var(--panel);stroke:var(--claret);stroke-width:1.4;stroke-dasharray:6 4}
+.dg .ln{fill:none;stroke:currentColor;stroke-width:1.4}
+.dg .lnl{fill:none;stroke:var(--claret);stroke-width:1.4;stroke-dasharray:6 4}
+.dg .red{fill:var(--claret)}
+.dg .hl{stroke:var(--teal);stroke-width:2.4}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:14px}
+th{text-align:left;font-weight:800;border-bottom:2px solid var(--ink);padding:8px 10px 6px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+td:first-child{font-weight:600}
+code{font-size:.92em;background:var(--panel);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.nw{white-space:nowrap}
+ol.flows,ul.risks{padding-left:1.3em;max-width:78ch}
+ol.flows li,ul.risks li{margin-bottom:10px}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--claret);border:1px solid var(--claret);border-radius:4px;padding:0 5px;margin-left:4px}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>Cards production architecture</h1>
+  <p class="lede">Spite &amp; Malice runs on one new LXC behind the hive's central proxy. Only ports 80 and 443 are public. The pygame client stays on the LAN, and the landing page lives on the main site.</p>
+  <p class="note">C4 model, levels 1 and 2. Status: <b>planned</b>, from <code>doc/HOSTING_PLAN.md</code>. Flightstats reporting is Phase D, added after production is running, and is drawn dashed in claret.</p>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#c1">C1 context</a><a href="#c2">C2 containers</a><a href="#details">Container details</a><a href="#flows">Key flows</a><a href="#risks">Trust and risks</a>
+</nav>
+
+<section id="c1" class="band"><div class="wrap">
+  <h2>C1: players reach the game only through Cloudflare and the central proxy</h2>
+  <p>Who uses the system and what it depends on. The Cards system itself is the teal box.</p>
+  <figure>
+    <div class="scroll">
+    <svg class="dg dg1" viewBox="0 0 1040 540" role="img" aria-label="System context: online players go through Cloudflare and the hive central proxy to the Spite and Malice system; LAN players connect directly on TCP 5550; the operator pushes to GitHub, which deploys over Tailscale; Better Stack probes the game; game results go to flightstats in Phase D.">
+      <defs>
+        <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="a1r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="red"/></marker>
+      </defs>
+      <!-- row 0 -->
+      <rect class="ppl" x="20" y="30" width="190" height="96" rx="48"/>
+      <text class="t" x="115" y="72" text-anchor="middle">Online player</text>
+      <text class="s" x="115" y="92" text-anchor="middle">Desktop or phone browser</text>
+
+      <rect class="box" x="290" y="30" width="190" height="96" rx="4"/>
+      <text class="t" x="305" y="58">Cloudflare</text>
+      <text class="s" x="305" y="80">Proxied A record “cards”</text>
+      <text class="s" x="305" y="98">Edge TLS, passes WebSockets</text>
+
+      <rect class="box" x="560" y="30" width="190" height="96" rx="4"/>
+      <text class="t" x="575" y="58">Hive shared infra</text>
+      <text class="s" x="575" y="80">Central proxy (TLS), Pi-hole</text>
+      <text class="s" x="575" y="98">Prometheus, Grafana, Tailscale</text>
+
+      <rect class="box" x="830" y="30" width="190" height="96" rx="4"/>
+      <text class="t" x="845" y="58">fire-hive.com</text>
+      <text class="s" x="845" y="80">Portfolio site</text>
+      <text class="s" x="845" y="98">Static landing page /cards/</text>
+
+      <!-- row 1 -->
+      <rect class="ppl" x="20" y="222" width="190" height="96" rx="48"/>
+      <text class="t" x="115" y="264" text-anchor="middle">LAN player</text>
+      <text class="s" x="115" y="284" text-anchor="middle">pygame desktop client</text>
+
+      <rect class="sys" x="290" y="210" width="460" height="120" rx="6"/>
+      <text class="t on" x="310" y="246" style="font-size:19px">Spite &amp; Malice</text>
+      <text class="on" x="310" y="272">Game server with a built-in bot, and the browser client</text>
+      <text class="on" x="310" y="292">cards.fire-hive.com, on its own LXC 129</text>
+      <text class="on" x="310" y="312">No accounts, no game state on disk</text>
+
+      <rect class="box" x="830" y="222" width="190" height="96" rx="4"/>
+      <text class="t" x="845" y="250">Better Stack</text>
+      <text class="s" x="845" y="272">Uptime monitor</text>
+      <text class="s" x="845" y="290">Log shipping (Vector)</text>
+
+      <!-- row 2 -->
+      <rect class="ppl" x="20" y="414" width="190" height="96" rx="48"/>
+      <text class="t" x="115" y="456" text-anchor="middle">Operator</text>
+      <text class="s" x="115" y="476" text-anchor="middle">Deploys and watches</text>
+
+      <rect class="box" x="290" y="414" width="190" height="96" rx="4"/>
+      <text class="t" x="305" y="442">GitHub + GHCR</text>
+      <text class="s" x="305" y="464">Actions CI, tests</text>
+      <text class="s" x="305" y="482">Image raymon-lange/cards</text>
+
+      <rect class="later" x="560" y="414" width="190" height="96" rx="4"/>
+      <text class="t" x="575" y="442">flightstats</text>
+      <text class="s" x="575" y="464">stats.fire-hive.com</text>
+      <text class="s" x="575" y="482">Play stats, Phase D</text>
+
+      <!-- legend -->
+      <line class="lnl" x1="840" y1="440" x2="890" y2="440"/>
+      <text class="s" x="900" y="444">Phase D</text>
+      <line class="ln hl" x1="840" y1="470" x2="890" y2="470"/>
+      <text class="s" x="900" y="474">Public path</text>
+
+      <!-- arrows -->
+      <line class="ln hl" x1="210" y1="78" x2="288" y2="78" marker-end="url(#a1)"/>
+      <text class="lab" x="250" y="68" text-anchor="middle">HTTPS, WSS</text>
+      <line class="ln hl" x1="480" y1="78" x2="558" y2="78" marker-end="url(#a1)"/>
+      <text class="lab" x="520" y="68" text-anchor="middle">443</text>
+      <line class="ln" x1="750" y1="78" x2="828" y2="78" marker-end="url(#a1)"/>
+      <text class="lab" x="790" y="68" text-anchor="middle">/cards/</text>
+      <line class="ln hl" x1="655" y1="126" x2="655" y2="208" marker-end="url(#a1)"/>
+      <text class="lab" x="665" y="162">HTTP + WS</text>
+      <text class="lab" x="665" y="180">scrapes metrics</text>
+      <line class="ln" x1="210" y1="270" x2="288" y2="270" marker-end="url(#a1)"/>
+      <text class="lab" x="250" y="260" text-anchor="middle">TCP 5550</text>
+      <text class="lab" x="250" y="292" text-anchor="middle">LAN only</text>
+      <line class="ln" x1="830" y1="270" x2="752" y2="270" marker-end="url(#a1)"/>
+      <text class="lab" x="790" y="260" text-anchor="middle">probes</text>
+      <line class="ln" x1="210" y1="462" x2="288" y2="462" marker-end="url(#a1)"/>
+      <text class="lab" x="250" y="452" text-anchor="middle">push main</text>
+      <line class="ln" x1="385" y1="414" x2="385" y2="332" marker-end="url(#a1)"/>
+      <text class="lab" x="395" y="370">deploys over</text>
+      <text class="lab" x="395" y="386">Tailscale SSH</text>
+      <line class="lnl" x1="655" y1="330" x2="655" y2="412" marker-end="url(#a1r)"/>
+      <text class="lab" x="665" y="370">game results</text>
+      <text class="lab" x="665" y="386">X-Game-Key</text>
+    </svg>
+    </div>
+    <figcaption>Players read the landing page on fire-hive.com and play at cards.fire-hive.com. Both go through Cloudflare and the central proxy. Only the LAN player reaches the game directly.</figcaption>
+  </figure>
+
+  <table class="stack">
+    <thead><tr><th>Element</th><th>Role</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Online player</td><td>Plays in a browser</td><td>Comes from <code>fire-hive.com/cards/</code> or straight to <code>cards.fire-hive.com</code></td></tr>
+      <tr><td>LAN player</td><td>Plays with the pygame client</td><td>Port 5550 is never forwarded. The pickle protocol isn't safe on the internet</td></tr>
+      <tr><td>Operator</td><td>Deploys and on-call</td><td>Pushes to <code>main</code>. Sets up the LXC, proxy and DNS by hand from <code>hive-ops/docs/promote-to-hive.md</code></td></tr>
+      <tr><td>Cloudflare</td><td>Public DNS and edge</td><td>Proxied A record <code>cards</code> points at the home IP. The router forwards only 80 and 443</td></tr>
+      <tr><td>Hive shared infra</td><td>Central proxy and platform services</td><td>LXC 120 terminates TLS with the shared <code>fire-hive.com-0001</code> cert. Pi-hole gives <code>cards.lab</code>. LXC 122 scrapes the agents</td></tr>
+      <tr><td>fire-hive.com</td><td>Landing page</td><td><code>portfolio</code> repo on LXC 110. A static <code>/cards/</code> folder, done like <code>/flight/</code></td></tr>
+      <tr><td>GitHub + GHCR</td><td>Build and release</td><td>Actions runs the tests, builds <code>ghcr.io/raymon-lange/cards</code>, deploys over Tailscale</td></tr>
+      <tr><td>Better Stack</td><td>Outside view</td><td>HTTPS uptime monitor, and logs shipped by the Vector agent</td></tr>
+      <tr><td>flightstats <span class="tag">Phase D</span></td><td>Play stats</td><td>Slug <code>cards</code> in <code>games.json</code>. Sent server to server, so no CORS change</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section id="c2" class="band"><div class="wrap">
+  <h2>C2: one Python container does the work; nginx in front of it on two hops</h2>
+  <p>The processes that make up the system, grouped by the host or LXC they run on. Dashed outlines are host boundaries.</p>
+  <figure>
+    <div class="scroll">
+    <svg class="dg dg2" viewBox="0 0 1180 620" role="img" aria-label="Containers by host, no persistent volumes: the web client in the browser connects through Cloudflare to the central nginx on LXC 120, then to the local nginx on LXC 129, which proxies to the Cards server on ports 8080 and 5551. The bot runs inside the server. LAN players reach port 5550 directly. Monitoring on LXC 122 scrapes agents on LXC 129. The central proxy also serves the portfolio site on LXC 110. In Phase D the server sends results to flightstats on LXC 127.">
+      <defs>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="a2r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="red"/></marker>
+      </defs>
+      <!-- browser -->
+      <rect class="bnd" x="20" y="30" width="190" height="180" rx="6"/>
+      <text class="bndt" x="30" y="50">Player's browser</text>
+      <rect class="box" x="36" y="70" width="158" height="124" rx="4"/>
+      <text class="t" x="48" y="94">Web client</text>
+      <text class="s" x="48" y="114">TypeScript, Vite build</text>
+      <text class="s" x="48" y="132">CI sets VITE_WS_URL=/ws</text>
+      <text class="s" x="48" y="150">Seat token in</text>
+      <text class="s" x="48" y="168">sessionStorage</text>
+
+      <!-- LAN player -->
+      <rect class="ppl" x="36" y="270" width="158" height="80" rx="40"/>
+      <text class="t" x="115" y="306" text-anchor="middle">LAN player</text>
+      <text class="s" x="115" y="326" text-anchor="middle">pygame client</text>
+
+      <!-- cloudflare -->
+      <rect class="box" x="250" y="70" width="150" height="124" rx="4"/>
+      <text class="t" x="262" y="94">Cloudflare</text>
+      <text class="s" x="262" y="114">Edge TLS</text>
+      <text class="s" x="262" y="132">WS passthrough</text>
+      <text class="s" x="262" y="150">CF-IPCountry header</text>
+
+      <!-- LXC 120 -->
+      <rect class="bnd" x="440" y="30" width="190" height="180" rx="6"/>
+      <text class="bndt" x="450" y="50">LXC 120 central-proxy · .45</text>
+      <rect class="box" x="456" y="70" width="158" height="124" rx="4"/>
+      <text class="t" x="468" y="94">Central nginx</text>
+      <text class="s" x="468" y="114">cert fire-hive.com-0001</text>
+      <text class="s" x="468" y="132">Cloudflare real-IP</text>
+      <text class="s" x="468" y="150">Upgrade headers</text>
+      <text class="s" x="468" y="168">read timeout 3600s</text>
+
+      <!-- LXC 129 -->
+      <rect class="bnd" x="670" y="30" width="490" height="370" rx="6"/>
+      <text class="bndt" x="680" y="50">LXC 129 cards · 192.168.86.56 (new)</text>
+      <rect class="box" x="690" y="70" width="150" height="124" rx="4"/>
+      <text class="t" x="702" y="94">Local nginx :80</text>
+      <text class="s" x="702" y="114">/ → 127.0.0.1:3001</text>
+      <text class="s" x="702" y="132">/ws → 127.0.0.1:3002</text>
+      <text class="s" x="702" y="150">WS upgrade</text>
+      <text class="s" x="702" y="168">/nginx_status</text>
+
+      <rect class="sys" x="900" y="70" width="240" height="124" rx="4"/>
+      <text class="t on" x="914" y="94">Cards server</text>
+      <text class="on" x="914" y="114">Python 3.12, Server.py</text>
+      <text class="on" x="914" y="132">HTTP :8080 serves web/dist</text>
+      <text class="on" x="914" y="150">WS :5551 game, TCP :5550</text>
+      <text class="on" x="914" y="168">Rooms, pairing, 60 s grace</text>
+
+      <rect class="box" x="900" y="220" width="240" height="64" rx="4"/>
+      <text class="t" x="914" y="244">Bot</text>
+      <text class="s" x="914" y="266">Thread, Agent via LocalTransport</text>
+
+      <text class="s" x="914" y="318">No volumes: logs go to stdout,</text>
+      <text class="s" x="914" y="336">rotated by Docker, shipped by Vector</text>
+
+      <rect class="box" x="690" y="270" width="150" height="110" rx="4"/>
+      <text class="t" x="702" y="294">Monitoring agents</text>
+      <text class="s" x="702" y="314">node_exporter :9100</text>
+      <text class="s" x="702" y="332">cadvisor :8080</text>
+      <text class="s" x="702" y="350">nginx_exporter :9113</text>
+      <text class="s" x="702" y="368">Vector logs agent</text>
+
+      <!-- bottom row -->
+      <rect class="bnd" x="440" y="470" width="190" height="130" rx="6"/>
+      <text class="bndt" x="450" y="490">LXC 110 firehive · .21</text>
+      <rect class="box" x="456" y="504" width="158" height="80" rx="4"/>
+      <text class="t" x="468" y="528">Portfolio site</text>
+      <text class="s" x="468" y="548">nginx:alpine</text>
+      <text class="s" x="468" y="566">/cards/ landing page</text>
+
+      <rect class="bnd" x="670" y="470" width="230" height="130" rx="6"/>
+      <text class="bndt" x="680" y="490">LXC 122 monitoring · .50</text>
+      <rect class="box" x="686" y="504" width="198" height="80" rx="4"/>
+      <text class="t" x="698" y="528">Prometheus + Grafana</text>
+      <text class="s" x="698" y="548">node, cadvisor, nginx jobs</text>
+      <text class="s" x="698" y="566">blackbox https probe</text>
+
+      <rect class="bnd" x="930" y="470" width="230" height="130" rx="6"/>
+      <text class="bndt" x="940" y="490">LXC 127 flightstats · .54</text>
+      <rect class="later" x="946" y="504" width="198" height="80" rx="4"/>
+      <text class="t" x="958" y="528">flightstats</text>
+      <text class="s" x="958" y="548">Node, Express, SQLite</text>
+      <text class="s" x="958" y="566">POST /api/v1/ingest</text>
+
+      <!-- arrows -->
+      <line class="ln hl" x1="194" y1="132" x2="248" y2="132" marker-end="url(#a2)"/>
+      <text class="lab" x="222" y="122" text-anchor="middle">wss</text>
+      <line class="ln hl" x1="400" y1="132" x2="454" y2="132" marker-end="url(#a2)"/>
+      <text class="lab" x="427" y="122" text-anchor="middle">443</text>
+      <line class="ln hl" x1="614" y1="132" x2="688" y2="132" marker-end="url(#a2)"/>
+      <text class="lab" x="651" y="122" text-anchor="middle">HTTP+WS</text>
+      <line class="ln hl" x1="840" y1="112" x2="898" y2="112" marker-end="url(#a2)"/>
+      <text class="lab" x="869" y="104" text-anchor="middle">3001</text>
+      <line class="ln hl" x1="840" y1="152" x2="898" y2="152" marker-end="url(#a2)"/>
+      <text class="lab" x="869" y="144" text-anchor="middle">3002</text>
+      <line class="ln" x1="1020" y1="194" x2="1020" y2="218" marker-end="url(#a2)"/>
+      <line class="ln" x1="535" y1="194" x2="535" y2="502" marker-end="url(#a2)"/>
+      <text class="lab" x="545" y="300">fire-hive.com</text>
+      <polyline class="ln" points="115,350 115,430 870,430 870,180 898,180" marker-end="url(#a2)"/>
+      <text class="lab" x="300" y="422">TCP 192.168.86.56:5550, LAN only (pickle)</text>
+      <line class="ln" x1="765" y1="504" x2="765" y2="382" marker-end="url(#a2)"/>
+      <text class="lab" x="775" y="458">scrapes</text>
+      <polyline class="lnl" points="1140,120 1150,120 1150,502" marker-end="url(#a2r)"/>
+      <text class="lab" x="1144" y="458" text-anchor="end">results (Phase D)</text>
+    </svg>
+    </div>
+    <figcaption>Teal lines are the public path to a game. Host port 8080 on LXC 129 is taken by cadvisor, so the game's HTTP port is published on 127.0.0.1:3001.</figcaption>
+  </figure>
+</div></section>
+
+<section id="details" class="band"><div class="wrap">
+  <h2>Container details</h2>
+  <table class="stack">
+    <thead><tr><th>Container</th><th>Host</th><th>Image / runtime</th><th>Listens</th><th>Reached from</th><th>Config</th></tr></thead>
+    <tbody>
+      <tr><td>Web client</td><td>Player's browser</td><td><code>web/dist</code>, built in the Dockerfile's node stage</td><td>none</td><td></td><td><code>VITE_WS_URL=/ws</code>, passed by CI</td></tr>
+      <tr><td>Central nginx</td><td class="nw">LXC 120</td><td>host nginx</td><td class="nw">80, 443</td><td>Internet, through the router</td><td><code>/etc/nginx/sites-available/central-proxy</code></td></tr>
+      <tr><td>Local nginx</td><td class="nw">LXC 129</td><td>host nginx</td><td class="nw">80</td><td>LAN and central proxy</td><td><code>/etc/nginx/sites-available/cards</code></td></tr>
+      <tr><td>Cards server</td><td class="nw">LXC 129</td><td><code>ghcr.io/raymon-lange/cards:&lt;sha&gt;</code></td><td>8080, 5551, 5550 in the container</td><td>127.0.0.1:3001, 127.0.0.1:3002, LAN :5550</td><td><code>/home/deploy/cards/.env</code>: <code>BOT_POLICY</code>, <code>BOT_DELAY</code>, <code>RECONNECT_GRACE</code>, <code>SERVE_WEB=1</code>. Logs to stdout, no volumes</td></tr>
+      <tr><td>Bot</td><td class="nw">LXC 129</td><td>thread inside the server</td><td>none</td><td>none</td><td><code>BOT_POLICY</code>, <code>BOT_DELAY</code></td></tr>
+      <tr><td>Monitoring agents</td><td class="nw">LXC 129</td><td><code>monitoring/agents/docker-compose.nginx.yml</code></td><td>9100, 8080, 9113</td><td>LAN (Prometheus)</td><td>hive-ops</td></tr>
+      <tr><td>Portfolio site</td><td class="nw">LXC 110</td><td><code>ghcr.io/raymon-lange/portfolio</code></td><td>3000 behind local nginx</td><td>central proxy</td><td><code>portfolio/Dockerfile</code> adds <code>COPY cards</code></td></tr>
+      <tr><td>flightstats <span class="tag">Phase D</span></td><td class="nw">LXC 127</td><td><code>ghcr.io/raymon-lange/flightstats</code></td><td>3000 behind local nginx</td><td>LAN, and public as stats.fire-hive.com</td><td><code>FLIGHTSTATS_GAME_KEY_CARDS</code></td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section id="flows" class="band"><div class="wrap grid2">
+  <div>
+    <h2>Key flows</h2>
+    <ol class="flows">
+      <li><b>Page load.</b> Browser → Cloudflare → central nginx (TLS) → cards nginx <code>/</code> → <code>Server.py</code> static handler → <code>web/dist</code>.</li>
+      <li><b>Game session.</b> The web client opens <code>wss://cards.fire-hive.com/ws</code> through both nginx hops to WS :5551. It sends <code>join:&lt;bot|pvp&gt;:&lt;name&gt;</code> and gets a seat token. The server then pushes a JSON <code>Board.to_view</code> snapshot after every change.</li>
+      <li><b>Reconnect.</b> After a refresh or a network drop the client sends <code>resume:&lt;token&gt;</code> within <code>RECONNECT_GRACE</code> (60 s). Both nginx hops need a long <code>proxy_read_timeout</code> so idle games aren't cut off.</li>
+      <li><b>Bot game.</b> The server seats the <code>Agent</code> in-process through <code>LocalTransport</code>, under <code>room.lock</code>. The bot makes no network traffic.</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Operations</h2>
+    <ol class="flows" start="5">
+      <li><b>Deploy.</b> Every push to <code>main</code> (games in progress are dropped) → Actions runs pytest and the web unit tests → builds and pushes to GHCR → joins Tailscale (<code>tag:ci</code>) → scp copies the compose file and scripts → ssh runs <code>scripts/deploy.sh</code>.</li>
+      <li><b>Observe.</b> Prometheus scrapes the agents. The blackbox exporter and Better Stack probe <code>https://cards.fire-hive.com</code>. Vector ships the logs.</li>
+      <li><b>Stats</b> <span class="tag">Phase D</span>. At game end the server queues one run per human seat and POSTs it to <code>http://flightstats.lab/api/v1/ingest</code>, after releasing <code>room.lock</code>.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section id="risks" class="band"><div class="wrap">
+  <h2>Trust boundaries and risks</h2>
+  <ul class="risks">
+    <li><b>The internet reaches the hive only on 80 and 443</b>, through Cloudflare and the central proxy. TCP 5550 (pickle) stays on the LAN. The container's 8080 and 5551 are bound to 127.0.0.1 and reached only through the local nginx.</li>
+    <li><b>The server validates every command</b> (<code>Board.isLegal</code>), and the WS <code>max_size</code> is 4096 bytes. There are no accounts. A seat token is a bearer secret for 60 s after a disconnect.</li>
+    <li><b>The server keeps no state on disk.</b> A redeploy or restart ends every game in progress; this is accepted.</li>
+    <li><b>Out of scope:</b> abuse limits (room caps, per-IP limits, WebSocket Origin allowlist). The server launches without them.</li>
+    <li><b>Single points of failure:</b> the central-proxy LXC, the home uplink, and the one Cards container. All accepted for a hobby game.</li>
+    <li><b>Backups:</b> none needed for Cards: it has no volumes, and logs go to stdout. In Phase D, play history lives in flightstats' SQLite.</li>
+  </ul>
+</div></section>
+
+<footer class="band"><div class="wrap">Source: <code>Cards/doc/PROD_ARCHITECTURE.md</code> and <code>Cards/doc/HOSTING_PLAN.md</code>. VMID 129 is a planned value; 192.168.86.56 is confirmed free.</div></footer>
+</body>
+</html>

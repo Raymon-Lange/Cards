@@ -13,7 +13,7 @@ Requires Python 3.9+ and Node 22 for the browser client. Run all commands below 
 
 ### Docker (everything in one container)
 ```bash
-docker compose up --build
+docker compose -f docker-compose.dev.yml up --build
 ```
 Then open `http://<host>:8080` in a browser. The container serves:
 
@@ -67,12 +67,13 @@ Every `move`/`discard` is checked on the server, and illegal commands are reject
 | `RECONNECT_GRACE` | `60` | Seconds a dropped browser keeps its seat |
 | `BOT_POLICY` | `goal-seeking` | Policy of the in-server bot: `greedy`, `random` or `goal-seeking` |
 | `BOT_DELAY` | `0.8` | Seconds between the bot's moves |
-| `LOG_PATH` | `server.log` | Log file; falls back to `/tmp/server.log` if it can't be written |
+| `LOG_PATH` | `server.log` | Log file; falls back to `/tmp/server.log` if it can't be written. `-` means stdout only (the Docker default) |
+| `LOG_DIR` | `logs` | Folder for agent and bot log files. `-` means stdout only (the Docker default) |
 | `SDL_VIDEODRIVER` | | Set to `dummy` when running without a display |
 
 ### Docker details
 
-Use `docker compose up --build` (above), or build and run the image yourself:
+Use `docker compose -f docker-compose.dev.yml up --build` (above), or build and run the image yourself:
 ```bash
 docker build -t cards-server .
 docker run -p 5550:5550 -p 5551:5551 -p 8080:8080 --name cards-server cards-server
@@ -80,7 +81,7 @@ docker run -p 5550:5550 -p 5551:5551 -p 8080:8080 --name cards-server cards-serv
 
 The Dockerfile builds the browser client in a Node stage, then runs `Server.py` as a non-root user with `SDL_VIDEODRIVER=dummy` and `SERVE_WEB=1`. To use a different host port, remap the TCP port or the page port, e.g. `-p 6000:5550` or `-p 8081:8080`. **Keep the WebSocket on host port 5551**, because the page expects it there.
 
-Logging: the server writes to `LOG_PATH` (`/app/server.log` in the container) and also to stdout, so `docker logs cards-server` shows it too. If `LOG_PATH` can't be written, for example because of a host volume with the wrong owner, the server prints a warning and falls back to `/tmp/server.log`.
+Logging: in the container the server and bot log to stdout only (`LOG_PATH=-`, `LOG_DIR=-`), so `docker logs` shows everything and Docker rotates it. Set `LOG_PATH` to a path to also write a file. If that path can't be written, for example because of a host volume with the wrong owner, the server prints a warning and falls back to `/tmp/server.log`.
 
 ### Helper scripts
 
@@ -98,7 +99,13 @@ Options: `--name NAME`, `--image IMAGE`, `--port PORT` (host port for TCP 5550),
 ```bash
 scripts/build_and_push_docker.sh --image raymonlange/cards-server --yes
 ```
-`--dry-run` shows the commands without running them, and `--git-tag` also creates a `v1.X` git tag.
+`--dry-run` shows the commands without running them, and `--git-tag` also creates a `v1.X` git tag. Production doesn't use this image: see below.
+
+### Production (cards.fire-hive.com)
+
+`docker-compose.yml` is the production file for the hive's cards LXC. On every push to `main`, `.github/workflows/deploy.yml` runs the Python and web tests, builds `ghcr.io/raymon-lange/cards` with `VITE_WS_URL=/ws`, then copies `docker-compose.yml` and `scripts/deploy.sh` to `/home/deploy/cards` over Tailscale and runs the deploy script. A deploy restarts the server, which ends any games in progress. Settings live in `/home/deploy/cards/.env` (see `.env.example`), which is written by hand on the LXC. The full setup is in `doc/HOSTING_PLAN.md` and `doc/PROD_ARCHITECTURE.md`.
+
+Repository secrets for the workflow: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`.
 
 ## AI agent
 

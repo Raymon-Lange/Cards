@@ -1,0 +1,21 @@
+# Local or LAN run: builds the image from this folder.
+#   docker compose -f docker-compose.dev.yml up --build
+# Then open http://<host>:8080. The page connects to <host>:5551.
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5550:5550"                 # pygame client and Agent.py (TCP)
+      - "5551:5551"                 # browser WebSocket: the page expects port 5551
+      - "${WEB_PORT:-8080}:8080"    # web page (set WEB_PORT to change)
+    environment:
+      - BOT_POLICY=${BOT_POLICY:-goal-seeking}   # greedy | random | goal-seeking
+      - BOT_DELAY=${BOT_DELAY:-0.8}
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
