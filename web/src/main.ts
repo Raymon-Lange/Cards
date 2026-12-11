@@ -113,7 +113,7 @@ function showMenu(): void {
       <label class="name volume">Sound volume
         <input id="volume" type="range" min="0" max="1" step="0.05" />
       </label>
-      <div class="buttons" id="choices">
+      <div class="buttons">
         <button id="bot" class="primary">Play the bot</button>
         <button id="pvp">Play online</button>
       </div>
@@ -142,22 +142,45 @@ function showMenu(): void {
     showGame();
     conn.join(m, nameInput.value.trim(), goalSize);
   };
-  const choices = app.querySelector<HTMLDivElement>("#choices")!;
-  const askLength = () => {
-    const last = Number(localStorage.getItem(GOAL_KEY)) || 7;
-    choices.innerHTML = `<p class="ask">How long a game?</p>` + LENGTHS.map(([size, time]) =>
-      `<button data-size="${size}"${size === last ? ' class="primary"' : ""}>${size} cards · ${time}</button>`,
-    ).join("") + `<button id="back">Back</button>`;
-    choices.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((b) =>
-      b.addEventListener("click", () => {
-        localStorage.setItem(GOAL_KEY, b.dataset.size!);
-        start("bot", Number(b.dataset.size));
-      }));
-    choices.querySelector("#back")!.addEventListener("click", showMenu);
-    choices.querySelector<HTMLButtonElement>(".primary")?.focus();
-  };
-  app.querySelector("#bot")!.addEventListener("click", askLength);
+  app.querySelector("#bot")!.addEventListener("click", () => askLength((size) => start("bot", size)));
   app.querySelector("#pvp")!.addEventListener("click", () => start("pvp"));
+}
+
+/** Pop-up asking how many goal cards a bot game has. Calls `onPick` with the size. */
+function askLength(onPick: (size: number) => void): void {
+  const last = Number(localStorage.getItem(GOAL_KEY)) || 7;
+  const popup = el("div", "overlay");
+  popup.innerHTML = `
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="length-title">
+      <h2 id="length-title">How long a game?</h2>
+      <p>Cards in each goal pile.</p>
+      <div class="buttons lengths">
+        ${LENGTHS.map(([size, time]) =>
+          `<button data-size="${size}"${size === last ? ' class="primary"' : ""}>${size} cards · ${time}</button>`,
+        ).join("")}
+        <button class="cancel">Cancel</button>
+      </div>
+    </div>`;
+  const close = () => {
+    popup.remove();
+    document.removeEventListener("keydown", onKey);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") close();
+  };
+  popup.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((b) =>
+    b.addEventListener("click", () => {
+      localStorage.setItem(GOAL_KEY, b.dataset.size!);
+      close();
+      onPick(Number(b.dataset.size));
+    }));
+  popup.querySelector(".cancel")!.addEventListener("click", close);
+  popup.addEventListener("click", (e) => {
+    if (e.target === popup) close(); // a click outside the box
+  });
+  document.addEventListener("keydown", onKey);
+  app.append(popup);
+  popup.querySelector<HTMLButtonElement>(".primary")?.focus();
 }
 
 function showGame(): void {
