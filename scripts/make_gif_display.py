@@ -4,9 +4,19 @@ Generate gameplay.gif by rendering the real Display.py code headlessly.
 - SDL_VIDEODRIVER=dummy  → no screen needed
 - Scripts moves via Board.play() (same path the server uses)
 - Captures each frame with pygame.surfarray → PIL → animated GIF
+
+Usage:
+    python scripts/make_gif_display.py [--out PATH]
+Writes gameplay.gif in the current folder unless --out is given. The landing
+page lives in the portfolio repo: write to <portfolio>/cards/assets/gameplay.gif.
 """
 
+import argparse
 import os, sys
+
+_ap = argparse.ArgumentParser(description="Render gameplay.gif from the real Display.py code")
+_ap.add_argument('--out', default='gameplay.gif', help='where to write the GIF (default: ./gameplay.gif)')
+OUT = os.path.abspath(_ap.parse_args().out)   # resolved before the chdir below
 
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
 os.environ['SDL_AUDIODRIVER'] = 'dummy'
@@ -23,7 +33,6 @@ from PIL import Image
 from Display import Display
 from Game import Board, Deck
 
-OUT = os.path.join(CARDS_DIR, 'site', 'assets', 'gameplay.gif')
 RANKS = Deck().ranks   # ["Ace","2",…,"King"]
 
 

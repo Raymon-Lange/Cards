@@ -24,6 +24,5 @@ server.pid
 .env.*
 .github/
 doc/
-site/
 tests/
 docker-compose*.yml

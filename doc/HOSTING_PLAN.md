@@ -80,6 +80,8 @@ Copy this plan into the repo as `Cards/Cards/doc/HOSTING_PLAN.md`, next to `WEB_
 8. **Records:** add a changelog row and an LXC table row to the as-built doc.
 
 ## Phase C: portfolio (`portfolio/`, fire-hive.com)
+> **Status (2026-12-11): done on branches.** Cards branch `landing-to-portfolio`: `site/` deleted, gif generators in `scripts/` with `--out`, and the in-game waiting text no longer says "on your network". Portfolio branch `cards-landing`: page at `cards/`, Play buttons link to the game, canonical/og/Umami tags, nginx `/cards` redirect, Dockerfile, sitemap and project card.
+
 - **Move** `Cards/Cards/site/{index.html,style.css,script.js,assets}` to `portfolio/cards/` and delete them from Cards. Portfolio is the only home for the page.
 - Move the gif generators (`site/make_gif.py`, `make_gif_display.py`) to `Cards/Cards/scripts/` with an output-path option; regenerated gifs are committed to portfolio.
 - Point the "Play in browser" buttons (`site/index.html:36,:202`) at `https://cards.fire-hive.com` and remove the "Soon" badge.

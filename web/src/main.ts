@@ -209,7 +209,7 @@ function drawOverlay(): void {
     text = `${oppName} left the game.`;
   } else if (!view.ready) {
     title = "Waiting for an opponent";
-    text = "Ask someone on your network to open this page and choose Play online.";
+    text = "Send a friend this page and ask them to choose Play online.";
   } else if (view.winner !== null) {
     const won = view.winner === view.playerId;
     title = won ? "You won!" : `${oppName} won`;
