@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GameConnection, savedSeat, wsUrl, type Handlers } from "../../src/net";
+import { GameConnection, deviceId, savedSeat, withStats, wsUrl, type Handlers } from "../../src/net";
 import { sampleView } from "./fixtures";
 
 /** Minimal stand-in for the browser WebSocket; tests drive its events by hand. */
@@ -67,6 +67,20 @@ describe("wsUrl", () => {
   it("accepts a ?ws= override, relative paths become same-origin (wss on https)", () => {
     expect(wsUrl(loc("https://cards.example.com/?ws=/ws"))).toBe("wss://cards.example.com/ws");
     expect(wsUrl(loc("http://a/?ws=ws://b:9000"))).toBe("ws://b:9000");
+  });
+});
+
+describe("withStats", () => {
+  it("adds a device id that stays the same, and the timezone offset", () => {
+    localStorage.clear();
+    const winter = new Date("2026-01-15T12:00:00Z");
+    const url = new URL(withStats("ws://192.168.1.5:5551", winter));
+    const id = url.searchParams.get("d");
+    expect(id).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(url.searchParams.get("tz")).toBe(String(-winter.getTimezoneOffset()));
+    expect(deviceId()).toBe(id);
+    expect(new URL(withStats("wss://cards.example.com/ws")).searchParams.get("d")).toBe(id);
+    expect(new URL(withStats("wss://cards.example.com/ws")).pathname).toBe("/ws");
   });
 });
 

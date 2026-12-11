@@ -14,6 +14,33 @@ export function wsUrl(loc: Location = location): string {
   return `${proto}//${loc.hostname}:5551`;
 }
 
+/** Anonymous id for play stats: random, kept in this browser only (doc/STATS_PLAN.md). */
+const DEVICE_KEY = "sm.device";
+export function deviceId(): string {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    // randomUUID needs a secure context; plain-http LAN pages fall back to getRandomValues
+    id =
+      typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+
+/** Adds the device id and timezone offset the server reports play stats with. */
+export function withStats(url: string, now: Date = new Date()): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set("d", deviceId());
+    u.searchParams.set("tz", String(-now.getTimezoneOffset()));
+    return u.toString();
+  } catch {
+    return url; // storage blocked: play without stats
+  }
+}
+
 /** The seat token survives a page refresh (sessionStorage is per tab). */
 const SEAT_KEY = "sm.seat";
 export const savedSeat = (): string | null => sessionStorage.getItem(SEAT_KEY);
@@ -84,7 +111,7 @@ export class GameConnection {
   }
 
   private open(firstMessage: string): void {
-    const ws = new WebSocket(wsUrl());
+    const ws = new WebSocket(withStats(wsUrl()));
     this.ws = ws;
     let opened = false;
     ws.onopen = () => {

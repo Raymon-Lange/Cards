@@ -7,8 +7,12 @@ import pickle
 import json
 import functools
 import secrets
+import re
+import time
+from urllib.parse import parse_qs, urlsplit
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from Game import *
+import stats_reporter
 import sys
 
 from websockets.exceptions import ConnectionClosed
@@ -155,6 +159,11 @@ class Seat:
         self.sub = None       # current connection, None while disconnected
         self.timer = None     # grace-period timer while disconnected
         self.left = False     # left on purpose (no grace period)
+        # for play stats: the browser's anonymous id, its timezone offset and
+        # Cloudflare's guess of its location (see _client_info)
+        self.device_id = None
+        self.tz = 0
+        self.geo = {}
 
 
 class Room:
@@ -170,6 +179,16 @@ class Room:
         self.rematch = set()              # pids that asked for a rematch
         self.bot_generation = 0           # bumped on rematch so the old bot thread stops
         self.closed = False
+        # play stats for the current deal (guarded by self.lock)
+        self.started_at = None            # wall clock ms when the cards were dealt
+        self.started_mono = None
+        self.reported = False
+
+    def start_run(self):
+        """The cards were just dealt: a new run for play stats. Caller holds self.lock."""
+        self.started_at = time.time() * 1000
+        self.started_mono = time.monotonic()
+        self.reported = False
 
 
 # Shared state. games_lock protects these dicts, the counters and Room.subscribers/seats.
@@ -198,6 +217,7 @@ def join_game():
         room = rooms[game_id]
         with room.lock:
             room.board.startGame()
+            room.start_run()
         logger.info(f"Game {game_id} is now ready")
         return game_id, 1
     game_id = next_game_id
@@ -235,11 +255,85 @@ def notify_others(room, pid, status):
         sub.send({"type": "opponent_status", "status": status})
 
 
+# ── Play stats (doc/STATS_PLAN.md) ────────────────────────────────────────────
+# One run per browser seat that sent a device id. TCP players are never reported.
+
+def _runs(room, seat_list, outcome, forfeit=False):
+    """Build (device, geo, run) for each seat. Caller holds room.lock."""
+    level = os.getenv('BOT_POLICY', 'goal-seeking') if room.mode == "bot" else None
+    return [(stats_reporter.make_device(seat.device_id), seat.geo,
+             stats_reporter.make_run(room.board, seat.pid, room.mode, level, outcome(seat.pid),
+                                     room.started_at, room.started_mono, seat.tz, forfeit))
+            for seat in seat_list if seat.device_id]
+
+
+def _send_runs(runs):
+    for device, geo, run in runs:
+        stats_reporter.report(device, geo, run)
+
+
+def _report_finished(room):
+    """Report a game that was just won. Called after every change, see broadcast()."""
+    with games_lock:
+        seat_list = list(room.seats.values())
+    with room.lock:
+        winner = room.board.winner
+        if winner is None or room.reported or room.started_at is None:
+            return
+        room.reported = True
+        runs = _runs(room, seat_list, lambda pid: "win" if pid == winner - 1 else "loss")
+    _send_runs(runs)  # never while holding room.lock
+
+
+def _report_left(seat):
+    """A browser player left an unfinished game: they quit, a browser opponent wins by forfeit."""
+    room = seat.room
+    with games_lock:
+        others = [s for s in room.seats.values() if s is not seat]
+    with room.lock:
+        if room.reported or room.started_at is None or room.board.winner is not None:
+            return
+        room.reported = True
+        runs = _runs(room, [seat], lambda pid: "quit")
+        runs += _runs(room, others, lambda pid: "win", forfeit=True)
+    _send_runs(runs)
+
+
+DEVICE_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def _client_info(ws):
+    """(device_id, tz_offset_min, geo) from the browser's ?d=&tz= and Cloudflare's headers."""
+    try:
+        query = parse_qs(urlsplit(ws.request.path).query)
+        headers = ws.request.headers
+    except Exception:
+        return None, 0, {}
+    device_id = query.get("d", [""])[0]
+    if not DEVICE_ID.fullmatch(device_id):
+        device_id = None
+    try:
+        tz = int(query.get("tz", ["0"])[0])
+    except ValueError:
+        tz = 0
+    if not -840 <= tz <= 840:
+        tz = 0
+    geo = {k: (headers.get(h) or "").strip()[:8]
+           for k, h in (("country", "cf-ipcountry"), ("region", "cf-region-code"))}
+    return device_id, tz, geo
+
+
 def broadcast(game_id):
-    """Push each browser player their own view of the game."""
+    """Push each browser player their own view of the game.
+
+    Every change (web player, TCP player, bot) ends here, so it also notices a win for play stats.
+    """
     with games_lock:
         room = rooms.get(game_id)
         subs = list(room.subscribers) if room else []
+    if room is None:
+        return
+    _report_finished(room)
     for sub in subs:
         with room.lock:
             view = room.board.to_view(sub.pid)
@@ -268,6 +362,7 @@ def threaded_client(conn, p, gameId):
             with room.lock:
                 if data == "reset":
                     room.board.reset()
+                    room.start_run()
                     changed = True
                     logger.info(f"Game {gameId} reset by Player {p}")
                 elif data != "get":
@@ -335,6 +430,7 @@ def _join(ws, mode, name):
         with room.lock:
             room.board.names = [_clean_name(name, "Player 1"), "Bot"]
             room.board.startGame()
+            room.start_run()
         pid = 0
         with games_lock:
             seat = _attach(room, pid, ws)
@@ -389,6 +485,7 @@ def _expire(seat):
         if seat.sub is not None or seat.room.closed:
             return  # resumed in time, or the game ended anyway
     logger.info(f"Web player {seat.pid} did not return to game {seat.room.id}")
+    _report_left(seat)
     remove_room(seat.room.id, "left")
 
 
@@ -408,6 +505,7 @@ def _disconnected(seat, sub):
             seat.timer.daemon = True
             seat.timer.start()
     if end_now:
+        _report_left(seat)
         remove_room(room.id, "left")
     else:
         logger.info(f"Web player {seat.pid} dropped from game {room.id}; holding seat {GRACE_SECONDS:.0f}s")
@@ -427,6 +525,7 @@ def _rematch(seat):
             room.rematch.clear()
             room.bot_generation += 1  # stop the old bot before the board changes
             room.board.reset()
+            room.start_run()
     if start:
         logger.info(f"Game {room.id}: rematch")
         broadcast(room.id)  # the fresh deal first...
@@ -454,6 +553,7 @@ def ws_handler(ws):
                 ws.send(json.dumps({"type": "error", "reason": "expected join:<pvp|bot>:<name> or resume:<token>"}))
                 return
             seat = _join(ws, parts[1], parts[2] if len(parts) > 2 else "")
+        seat.device_id, seat.tz, seat.geo = _client_info(ws)
         sub = seat.sub
         room = seat.room
         pid = seat.pid
