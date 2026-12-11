@@ -5,7 +5,7 @@ A two-player Spite and Malice card game. You can play it in the browser, in a Py
 - **Browser client** (`web/`): Vite + TypeScript. Drag and drop or tap-to-play, works on phones held sideways, and supports reconnect, rematch, chat and sound.
 - **Desktop client** (`Client.py`): Pygame GUI that talks to the server over TCP.
 - **AI agent** (`Agent.py`): plays as a normal client, or inside the server for browser bot games.
-- **Landing page** (`site/`): a static showcase page for the game.
+- **Play online** at https://cards.fire-hive.com. The landing page, https://fire-hive.com/cards/, lives in the [portfolio](https://github.com/Raymon-Lange/portfolio) repo (`cards/`). Regenerate its animation with `python scripts/make_gif_display.py --out <portfolio>/cards/assets/gameplay.gif` (needs `pillow` and `numpy`; `scripts/make_gif.py` draws a hand-made version instead).
 
 Requires Python 3.9+ and Node 22 for the browser client. Run all commands below from this folder (`Cards/Cards`).
 

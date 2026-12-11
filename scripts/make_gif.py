@@ -3,16 +3,21 @@ Generate a gameplay animation GIF for the Spite & Malice showcase site.
 Shows a simulated sequence: drawing, playing to field stacks, completing a stack.
 
 Usage:
-    python make_gif.py
+    python scripts/make_gif.py [--out PATH]
 Output:
-    assets/gameplay.gif
+    gameplay.gif in the current folder, unless --out is given. The landing page
+    lives in the portfolio repo: write to <portfolio>/cards/assets/gameplay.gif.
 """
 
+import argparse
 import os
 from PIL import Image, ImageDraw, ImageFont
 
-ASSETS = os.path.join(os.path.dirname(__file__), '..', 'assets')
-OUT    = os.path.join(os.path.dirname(__file__), 'assets', 'gameplay.gif')
+_ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
+_ap.add_argument('--out', default='gameplay.gif', help='where to write the GIF (default: ./gameplay.gif)')
+
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+OUT    = os.path.abspath(_ap.parse_args().out)
 
 W, H       = 680, 420
 FPS_DELAY  = 80   # ms per frame (≈12 fps)
@@ -387,7 +392,7 @@ for _ in range(4):
 
 
 # ── Save ──────────────────────────────────────────────────────────────────────
-os.makedirs(os.path.dirname(OUT), exist_ok=True)
+os.makedirs(os.path.dirname(OUT) or '.', exist_ok=True)
 
 frames[0].save(
     OUT,
