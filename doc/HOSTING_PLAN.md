@@ -49,6 +49,11 @@ Copy this plan into the repo as `Cards/Cards/doc/HOSTING_PLAN.md`, next to `WEB_
 4. **Docs:** update `doc/WEB_PORT.md` (Q1 hosting, `node:22`), the CLAUDE.md Docker section, and the README "Play online" link. Add `docs/promote-to-hive.md` for cards, which the audit skill generates.
 
 ## Phase B: hive-ops, the new LXC (manual, following promote-to-hive)
+> **Status (2026-12-10): mostly done.**
+> - Done: LXC 129 (`cards`, .56, 2 cores, 1 GB, 16 GB, TUN), the bootstrap (Docker, `deploy` user, key `~/.ssh/cards_deploy`, networks), local nginx, monitoring agents, Pi-hole `cards.lab`, the certificate SAN, the central-proxy block (backup at `/etc/nginx/central-proxy.bak-2026-12-10-cards`), `.env`, and Tailscale installed.
+> - hive-ops branch `cards-lxc`: Prometheus targets and the Better Stack monitor (not pushed).
+> - Left for the operator: `tailscale up`, the Cloudflare A record, GitHub secrets, a GHCR login or public package, the first deploy, `betterstack-sync.py --apply`, the logs agent token, and the as-built doc.
+
 1. **Create the LXC in Proxmox:**
    - VMID **129** (128 is taken by the stopped `flightstats-perf` LXC), hostname `cards`, Ubuntu 24.04, unprivileged, `nesting=1,keyctl=1`
    - 1–2 cores, 1 GB RAM, 8 GB disk
