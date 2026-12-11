@@ -15,7 +15,6 @@ import uuid
 
 logger = logging.getLogger("GameServer.stats")
 
-GOAL_SIZE = 7                       # Board.startGame deals 7 goal cards each
 MAX_DURATION_MS = 6 * 3600 * 1000   # the API's limit for a run
 RETRY_DELAYS = (5, 30)              # seconds before the 2nd and 3rd try
 TIMEOUT = 10
@@ -41,6 +40,7 @@ def make_run(board, pid, mode, level, outcome, started_at_ms, started_mono, tz_o
         "discards": me.discards,
         "goal_left": len(me.goal),
         "opp_goal_left": len(opp.goal),
+        "goal_size": board.goal_size,
     }
     if forfeit:
         stats["forfeit"] = 1
@@ -50,7 +50,7 @@ def make_run(board, pid, mode, level, outcome, started_at_ms, started_mono, tz_o
         "mode": mode,
         "level": level,
         "outcome": outcome,
-        "score": GOAL_SIZE - len(me.goal),
+        "score": board.goal_size - len(me.goal),
         "stats": stats,
         "started_at": int(started_at_ms),
         "tz_offset_min": int(tz_offset_min),

@@ -98,6 +98,15 @@ describe("GameConnection", () => {
     expect(h.onState).toHaveBeenCalledTimes(1);
   });
 
+  it("sends the game length for bot games only", () => {
+    new GameConnection(handlers()).join("bot", "Ann", 14);
+    last().open();
+    expect(last().sent).toEqual(["join:bot:Ann:14"]);
+    new GameConnection(handlers()).join("pvp", "Ann", 14);
+    last().open();
+    expect(last().sent).toEqual(["join:pvp:Ann"]);
+  });
+
   it("drops stale and duplicate snapshots", () => {
     const h = handlers();
     const conn = new GameConnection(h);

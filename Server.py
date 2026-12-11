@@ -383,12 +383,14 @@ def threaded_client(conn, p, gameId):
 
 # ── WebSocket clients (browser) ───────────────────────────────────────────────
 # Client -> server, text:
-#   first message: "join:<pvp|bot>:<name>"  or  "resume:<token>"
+#   first message: "join:<pvp|bot>:<name>[:<goal size>]"  or  "resume:<token>"
+#   (goal size 7, 14 or 21 for bot games; anything else, or none, means 7)
 #   then: move/discard/chat (same "action:value:location" format as TCP),
 #         "rematch::" after a game ends, "leave::" to quit for good.
 # Server -> client, JSON: joined / state / rejected / opponent_status / error.
 
 WS_ACTIONS = ("move", "discard", "chat")
+GOAL_SIZES = (7, 14, 21)  # game lengths a bot game may ask for
 
 
 def _clean_name(name, fallback):
@@ -420,7 +422,7 @@ def _attach(room, pid, ws):
     return seat
 
 
-def _join(ws, mode, name):
+def _join(ws, mode, name, goal_size=7):
     global next_bot_game_id
     if mode == "bot":
         with games_lock:
@@ -429,6 +431,7 @@ def _join(ws, mode, name):
             room = _new_room(game_id, "bot")
         with room.lock:
             room.board.names = [_clean_name(name, "Player 1"), "Bot"]
+            room.board.goal_size = goal_size
             room.board.startGame()
             room.start_run()
         pid = 0
@@ -548,11 +551,13 @@ def ws_handler(ws):
                 ws.send(json.dumps({"type": "error", "reason": "expired"}))
                 return
         else:
-            parts = first.split(":", 2)
+            parts = first.split(":", 3)
             if len(parts) < 2 or parts[0] != "join" or parts[1] not in ("pvp", "bot"):
                 ws.send(json.dumps({"type": "error", "reason": "expected join:<pvp|bot>:<name> or resume:<token>"}))
                 return
-            seat = _join(ws, parts[1], parts[2] if len(parts) > 2 else "")
+            size = parts[3] if len(parts) > 3 else ""
+            goal_size = int(size) if size in map(str, GOAL_SIZES) else 7
+            seat = _join(ws, parts[1], parts[2] if len(parts) > 2 else "", goal_size)
         seat.device_id, seat.tz, seat.geo = _client_info(ws)
         sub = seat.sub
         room = seat.room

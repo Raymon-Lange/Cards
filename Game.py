@@ -4,9 +4,10 @@ import logging
 from os.path import isfile, join
 
 class Board:
-    def __init__(self, id):
+    def __init__(self, id, goal_size=7):
         #Game State
         self.id = id
+        self.goal_size = goal_size  # goal cards dealt to each player
         self.ready = False
         self.currentTurn = 0 # either zero or one 
         self.winner = None
@@ -30,7 +31,7 @@ class Board:
     def reset(self):
         """Start a fresh game on this board, keeping id, names, chat and version."""
         names, chat, version = self.names, self.chat_messages, self.version
-        self.__init__(self.id)
+        self.__init__(self.id, self.goal_size)
         self.names, self.chat_messages, self.version = names, chat, version + 1
         self.startGame()
 
@@ -218,7 +219,7 @@ class Board:
     def startGame(self):
         self.deck.shuffle()
 
-        for i in range(0,7):
+        for i in range(self.goal_size):
             self.playerOne.goal.append(self.deck.deal())
             index = len(self.playerOne.goal) - 1
             self.playerOne.goal[index].rect.x = 25

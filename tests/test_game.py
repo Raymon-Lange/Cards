@@ -73,6 +73,14 @@ def test_start_game_deals_seven_goal_cards_each():
     assert len(board.playerTwo.goal) == 7
 
 
+def test_goal_size_sets_goal_cards_and_survives_reset():
+    board = Board(0, goal_size=21)
+    board.startGame()
+    assert len(board.playerOne.goal) == 21 and len(board.playerTwo.goal) == 21
+    board.reset()
+    assert board.goal_size == 21 and len(board.playerOne.goal) == 21
+
+
 def test_start_game_deals_hand_to_first_player_only():
     board = make_board()
     board.startGame()

@@ -73,11 +73,12 @@ export class GameConnection {
 
   constructor(private handlers: Handlers) {}
 
-  /** Start a new game. */
-  join(mode: Mode, name: string): void {
+  /** Start a new game. `goalSize` (7, 14 or 21) sets a bot game's length. */
+  join(mode: Mode, name: string, goalSize?: number): void {
     this.reset();
     this.active = true;
-    this.open(`join:${mode}:${name.replace(/:/g, "")}`);
+    const size = mode === "bot" && goalSize ? `:${goalSize}` : "";
+    this.open(`join:${mode}:${name.replace(/:/g, "")}${size}`);
   }
 
   /** Get back into the game this tab was playing (e.g. after a refresh). */

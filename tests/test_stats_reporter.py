@@ -43,7 +43,8 @@ def test_run_matches_the_ingest_schema():
     run = a_run(board=board, outcome="win")
     assert run["mode"] == "bot" and run["level"] == "goal-seeking" and run["outcome"] == "win"
     assert run["score"] == 1
-    assert run["stats"] == {"cards_to_field": 3, "discards": 2, "goal_left": 6, "opp_goal_left": 7}
+    assert run["stats"] == {"cards_to_field": 3, "discards": 2, "goal_left": 6, "opp_goal_left": 7,
+                            "goal_size": 7}
     assert run["tz_offset_min"] == -360 and 4500 <= run["duration_ms"] <= 6000
     assert isinstance(run["started_at"], int) and len(run["id"]) == 36
     assert set(run) == {"id", "mode", "level", "outcome", "score", "stats", "started_at",
@@ -56,6 +57,13 @@ def test_seat_one_is_seen_from_its_own_side():
     run = a_run(board=board, pid=1, outcome="win", forfeit=True)
     assert run["score"] == 7 and run["stats"]["goal_left"] == 0 and run["stats"]["opp_goal_left"] == 7
     assert run["stats"]["forfeit"] == 1
+
+
+def test_score_counts_from_the_board_goal_size():
+    board = dealt_board()
+    board.goal_size = 14  # as if 14 had been dealt: 7 played already
+    run = a_run(board=board, outcome="win")
+    assert run["score"] == 7 and run["stats"]["goal_size"] == 14
 
 
 def test_duration_is_capped_at_six_hours():

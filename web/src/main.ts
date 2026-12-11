@@ -8,6 +8,9 @@ import type { Mode, OpponentStatus, View } from "./types";
 
 const app = document.getElementById("app")!;
 const NAME_KEY = "sm.name";
+const GOAL_KEY = "sm.goal";
+// Bot game lengths: goal cards each, and roughly how long a game takes.
+const LENGTHS: [number, string][] = [[7, "2–3 min"], [14, "4–6 min"], [21, "6–9 min"]];
 
 // ── Game-screen state ────────────────────────────────────────────────────────
 let view: View | null = null;
@@ -110,7 +113,7 @@ function showMenu(): void {
       <label class="name volume">Sound volume
         <input id="volume" type="range" min="0" max="1" step="0.05" />
       </label>
-      <div class="buttons">
+      <div class="buttons" id="choices">
         <button id="bot" class="primary">Play the bot</button>
         <button id="pvp">Play online</button>
       </div>
@@ -134,12 +137,26 @@ function showMenu(): void {
     sounds.setMuted(false);
     sounds.play("drop"); // a sample at the new volume
   });
-  const start = (m: Mode) => {
+  const start = (m: Mode, goalSize?: number) => {
     localStorage.setItem(NAME_KEY, nameInput.value.trim());
     showGame();
-    conn.join(m, nameInput.value.trim());
+    conn.join(m, nameInput.value.trim(), goalSize);
   };
-  app.querySelector("#bot")!.addEventListener("click", () => start("bot"));
+  const choices = app.querySelector<HTMLDivElement>("#choices")!;
+  const askLength = () => {
+    const last = Number(localStorage.getItem(GOAL_KEY)) || 7;
+    choices.innerHTML = `<p class="ask">How long a game?</p>` + LENGTHS.map(([size, time]) =>
+      `<button data-size="${size}"${size === last ? ' class="primary"' : ""}>${size} cards · ${time}</button>`,
+    ).join("") + `<button id="back">Back</button>`;
+    choices.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((b) =>
+      b.addEventListener("click", () => {
+        localStorage.setItem(GOAL_KEY, b.dataset.size!);
+        start("bot", Number(b.dataset.size));
+      }));
+    choices.querySelector("#back")!.addEventListener("click", showMenu);
+    choices.querySelector<HTMLButtonElement>(".primary")?.focus();
+  };
+  app.querySelector("#bot")!.addEventListener("click", askLength);
   app.querySelector("#pvp")!.addEventListener("click", () => start("pvp"));
 }
 

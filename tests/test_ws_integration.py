@@ -8,6 +8,8 @@ import sys
 import time
 from contextlib import contextmanager
 
+import pytest
+
 from websockets.sync.client import connect
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -119,6 +121,14 @@ def test_bot_game_sends_joined_and_hidden_state(server_process):
         assert state["names"] == ["Ann", "Bot"]
         assert state["me"]["goalCount"] == 7
         assert "hand" not in state["opponent"]
+
+
+@pytest.mark.parametrize("suffix, goal", [(":14", 14), (":21", 21), (":99", 7), (":x", 7), ("", 7)])
+def test_bot_game_length(server_process, suffix, goal):
+    with join("bot", "Ann" + suffix) as (ws, _):
+        state = recv_until(ws, is_state)["view"]
+        assert state["names"][0] == "Ann"
+        assert state["me"]["goalCount"] == goal and state["opponent"]["goalCount"] == goal
 
 
 def test_illegal_move_is_rejected_without_state_change(server_process):
