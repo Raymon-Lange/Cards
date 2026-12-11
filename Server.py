@@ -62,7 +62,12 @@ def _diagnose_path_issue(path: str) -> str:
             return f"unable to determine owner or parent directory missing: {e}"
 
 file_handler = None
-if _can_write_to_path(logfile):
+# LOG_PATH set to "-" or empty means stdout only (used in Docker, where the
+# runtime keeps and rotates stdout).
+file_logging = raw_log_path.strip() not in ('', '-')
+if not file_logging:
+    pass
+elif _can_write_to_path(logfile):
     try:
         file_handler = logging.FileHandler(logfile)
     except Exception as e:
@@ -109,6 +114,8 @@ if used_logfile and used_logfile != attempted_logfile:
     logger.warning(f"Could not use LOG_PATH '{attempted_logfile}', using '{used_logfile}' instead")
 elif used_logfile:
     logger.info(f"Logging to '{used_logfile}'")
+elif not file_logging:
+    logger.info("LOG_PATH is '-': logging to stdout only")
 else:
     logger.warning("File logging disabled; logging to stdout only")
 

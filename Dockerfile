@@ -6,17 +6,24 @@ COPY assets ./assets
 COPY web/package.json web/package-lock.json ./web/
 RUN cd web && npm ci --no-audit --no-fund
 COPY web ./web
-RUN cd web && npm run build
+# Where the page opens its WebSocket. Empty (the default) means <page host>:5551,
+# which suits local and LAN runs. CI builds the production image with
+# --build-arg VITE_WS_URL=/ws so the page uses wss://<host>/ws behind nginx.
+ARG VITE_WS_URL=
+RUN cd web && VITE_WS_URL="$VITE_WS_URL" npm run build
 
 # ── Stage 2: the game server (TCP 5550, WebSocket 5551, web page 8080) ───────
-FROM python:3.9-slim
+FROM python:3.12-slim
 
 ARG DEBIAN_FRONTEND=noninteractive
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV SDL_VIDEODRIVER=dummy
 ENV PYGAME_HIDE_SUPPORT_PROMPT=1
-ENV LOG_PATH=/app/server.log
+# Log to stdout only; Docker keeps and rotates it. Set LOG_PATH / LOG_DIR to a
+# path to also write log files.
+ENV LOG_PATH=-
+ENV LOG_DIR=-
 ENV SERVE_WEB=1
 
 WORKDIR /app
@@ -52,9 +59,8 @@ RUN useradd --create-home appuser || true
 COPY . /app
 COPY --from=web /src/web/dist /app/web/dist
 
-# Ensure the app directory and the server log are owned by the non-root user so the process can write logs
-RUN mkdir -p /app && chown -R appuser:appuser /app \
-    && touch /app/server.log && chown appuser:appuser /app/server.log
+# The non-root user owns /app, so file logging still works if LOG_PATH is set
+RUN chown -R appuser:appuser /app
 
 # TCP clients (pygame, Agent.py), browser WebSocket, web page
 EXPOSE 5550 5551 8080

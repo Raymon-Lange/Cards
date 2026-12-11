@@ -1,11 +1,11 @@
 # Plan: Web port of Spite & Malice
 
-> **Status (2026-12-10):** M3 done apart from one last check: the full Docker run on the LXC (see below).
+> **Status (2026-12-10):** M3 done apart from one last check: the full Docker run on the LXC (see below). Public hosting at cards.fire-hive.com is planned in [HOSTING_PLAN.md](HOSTING_PLAN.md); it replaces the LAN-only answer to Q1.
 >
 > M3 delivered: sounds (card drop, shuffle) with mute and volume, a "turn your phone sideways" hint, Vitest unit tests (`web/tests/unit`), a Playwright smoke test (`web/tests/e2e`, run via `scripts/run_web_tests.sh`), a multi-stage Docker build serving the page on 8080, and a "Play in browser" section on the marketing site.
 >
 > M3 notes:
-> - `docker-compose.yml` maps the page as `${WEB_PORT:-8080}`; the WebSocket must stay on host port 5551, because the page connects to `<page host>:5551`. `scripts/manage_server.sh` gained `--web-port`, and `--port` now maps to the container's 5550.
+> - `docker-compose.dev.yml` (was `docker-compose.yml`, which is now the production file) maps the page as `${WEB_PORT:-8080}`; the WebSocket must stay on host port 5551, because the page connects to `<page host>:5551`. `scripts/manage_server.sh` gained `--web-port`, and `--port` now maps to the container's 5550.
 > - The built-in static server no longer logs every request.
 >
 > Earlier status: M1 and M2 done. You can play the bot or another person in the browser. A refresh or dropped connection resumes the same game within 60 s; rematch, leaving, names and chat all work. M3 (polish, sounds, Vitest/Playwright, Docker) is next.
@@ -128,7 +128,7 @@ web/ index.html, vite.config.ts, package.json, tsconfig.json
 - Phones held sideways: CSS custom properties for card size via `clamp()`, a portrait rotate hint, a chat drawer, and testing in the DevTools device view.
 - Sounds: `carddrop.wav` when a card is placed, `cardsShuffling.wav` on deal. Mute and volume are stored in `localStorage`.
 - Tests: Vitest for `cards.ts`, `render.ts` (jsdom, sample view) and `net.ts` (fake socket). One Playwright smoke test: start `Server.py`, open the page, choose Play vs bot, make one legal move, check the board updates. All run from `scripts/run_web_tests.sh`.
-- Docker: a multi-stage `Dockerfile` (a `node:20` stage runs `npm ci && npm run build`, then the Python stage copies `web/dist`). Set `SERVE_WEB=1` and `EXPOSE 5550 5551 8080`. Update the `docker-compose.yml` ports. Deploy on the Proxmox LXC with `docker compose up --build`.
+- Docker: a multi-stage `Dockerfile` (a `node:22` stage runs `npm ci && npm run build`, then the Python stage copies `web/dist`). Set `SERVE_WEB=1` and `EXPOSE 5550 5551 8080`. Update the `docker-compose.yml` ports. Deploy on the Proxmox LXC with `docker compose up --build`.
 - Docs: add a web section to `CLAUDE.md` (commands, ports, protocol); link "Play in browser" from `site/index.html`.
 
 ## Critical files

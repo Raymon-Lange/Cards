@@ -18,3 +18,12 @@ web/playwright-report/
 logs/
 *.log
 server.pid
+
+# not needed in the image
+.env
+.env.*
+.github/
+doc/
+site/
+tests/
+docker-compose*.yml
