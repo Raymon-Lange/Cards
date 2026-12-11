@@ -120,6 +120,8 @@ button:focus-visible, .card.playable:focus-visible { outline: 3px solid var(--go
 }
 .row.field { padding: calc(var(--gap) * 0.5) calc(var(--gap) * 1.5); border-radius: 12px; background: rgba(0, 0, 0, 0.12); }
 .piles { display: flex; gap: var(--gap); }
+/* The field has one pile fewer than the hand, so it can breathe more without widening the table. */
+.row.field .piles { gap: calc(var(--gap) * 2); }
 
 .pile { position: relative; width: var(--cw); height: var(--ch); margin-bottom: var(--label); }
 .pile .label {
