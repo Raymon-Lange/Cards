@@ -224,27 +224,10 @@ button:focus-visible, .card.playable:focus-visible { outline: 3px solid var(--go
 
 /* ── Chrome: menu button, overlay, toast ────────────────────────────────── */
 
-.leave { position: fixed; top: 8px; left: 10px; z-index: 10; padding: 8px 10px; font-size: 9px; }
-.mute { position: fixed; top: 8px; right: 10px; z-index: 10; padding: 5px 8px; font: 16px/1 var(--body); }
+.leave { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 10px; z-index: 10; padding: 8px 10px; font-size: 9px; }
+.mute { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; z-index: 10; padding: 5px 8px; font: 16px/1 var(--body); }
 .menu .volume input { padding: 0; accent-color: var(--gold); border: 0; background: none; }
 
-/* Phones held upright: the table needs landscape, so ask for it. */
-.rotate-hint { display: none; }
-@media (orientation: portrait) and (max-width: 700px) {
-  .game-screen .rotate-hint {
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-    display: grid;
-    place-items: center;
-    padding: 32px;
-    text-align: center;
-    background: var(--green-d);
-  }
-  .rotate-hint span { display: inline-block; font-size: 56px; animation: tilt 1.6s ease-in-out infinite; }
-  .rotate-hint p { font: 12px/1.6 var(--pixel); margin: 16px 0 0; }
-}
-@keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
 button:disabled { opacity: 0.55; cursor: default; transform: none; }
 
 /* ── Chat (online games only) ───────────────────────────────────────────── */
@@ -349,6 +332,48 @@ button:disabled { opacity: 0.55; cursor: default; transform: none; }
   transition: opacity 0.2s, transform 0.2s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Phones held upright ────────────────────────────────────────────────────
+   Five cards across per row instead of 7.4: the opponent's hand moves above
+   their piles and the status drops under the names, so cards come out ~40%
+   bigger than on the same phone held sideways. */
+@media (orientation: portrait) and (max-width: 700px) {
+  :root {
+    --gap: clamp(4px, 1.6vw, 10px);
+    --cw: min(
+      104px,
+      calc((100vw - 24px - 8 * var(--gap)) / 5),
+      calc((100dvh - 150px - 3 * var(--label) - 10 * var(--gap)) / 4.5 / 1.324)
+    );
+  }
+  .table { padding-top: max(8px, env(safe-area-inset-top)); }
+  .hud {
+    width: 100%;
+    padding: 0;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "opp me" "status status";
+    row-gap: 10px;
+  }
+  .hud .opp { grid-area: opp; padding-left: 64px; } /* clear the Menu button */
+  .hud .me { grid-area: me; padding-right: 44px; } /* clear the sound button */
+  .hud .status { grid-area: status; justify-self: center; text-align: center; }
+
+  .row { grid-template-columns: var(--cw) auto; }
+  .row .spacer { display: none; }
+  .row.field .piles { gap: var(--gap); }
+  .row.opponent .opp-hand {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    justify-self: center;
+    height: calc(var(--ch) * 0.45);
+    padding-left: calc(var(--cw) * 0.22);
+  }
+  .row.opponent .opp-hand .card {
+    width: calc(var(--cw) * 0.4);
+    height: calc(var(--ch) * 0.4);
+    margin-left: calc(var(--cw) * -0.22);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

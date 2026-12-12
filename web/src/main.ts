@@ -207,11 +207,8 @@ function showGame(): void {
     showMute();
   });
 
-  const rotate = el("div", "rotate-hint");
-  rotate.innerHTML = `<div><span aria-hidden="true">⟳</span><p>Turn your phone sideways to play</p></div>`;
-
   board.replaceChildren();
-  app.replaceChildren(board, leave, mute, chat.toggleButton, chat.panel, overlay, toast, rotate);
+  app.replaceChildren(board, leave, mute, chat.toggleButton, chat.panel, overlay, toast);
   draw();
 }
 

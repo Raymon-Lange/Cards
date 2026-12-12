@@ -43,7 +43,7 @@ What stops a browser from joining today:
 |---|---|---|
 | Q1 | Hosting | Proxmox LXC running Docker, **home network only** for now: `http://<lxc-ip>:8080` and `ws://<lxc-ip>:5551`. No TLS or proxy. The client works out its WS URL from `location`, so a reverse proxy (e.g. Caddy) and `wss://` can be added later without code changes. |
 | Q2 | Disconnects | **Seat token plus 60 s grace period** for WS clients. TCP clients keep today's behavior. |
-| Q3 | Devices | **Desktop and phones held sideways.** One scaled layout (CSS `clamp()`); a phone held upright shows a "rotate your phone" hint. Chat is a toggle drawer on small screens. |
+| Q3 | Devices | **Desktop and phones, either way up.** One scaled layout (CSS `clamp()`); a phone held upright gets a portrait layout with five cards per row (the landscape cards were too small on an iPhone 14/15). Chat is a toggle drawer on small screens. |
 | Q4 | Input | **Drag and drop plus tap-tap**, with legal targets highlighted in both modes. |
 | — | Rules in the client | **No TS copy of the rules.** The server sends `legalTargets` per playable card, so the server is the only place the rules live. |
 | Q5 | Game end | Win overlay with **Rematch** and **Menu**. Against the bot, rematch starts straight away; online, both players must press Rematch. Uses a real `Board.reset()`. |
@@ -125,7 +125,7 @@ web/ index.html, vite.config.ts, package.json, tsconfig.json
 - **Verification:** WS integration tests for two WS clients pairing, WS + TCP `Network` pairing, resume with a token within the grace period, timeout cleanup and the rematch handshake. Manual: two browser tabs; one browser plus pygame; refresh in the middle of a game.
 
 ## M3: Polish and ship
-- Phones held sideways: CSS custom properties for card size via `clamp()`, a portrait rotate hint, a chat drawer, and testing in the DevTools device view.
+- Phones held sideways: CSS custom properties for card size via `clamp()`, a portrait layout (5 cards per row), a chat drawer, and testing in the DevTools device view.
 - Sounds: `carddrop.wav` when a card is placed, `cardsShuffling.wav` on deal. Mute and volume are stored in `localStorage`.
 - Tests: Vitest for `cards.ts`, `render.ts` (jsdom, sample view) and `net.ts` (fake socket). One Playwright smoke test: start `Server.py`, open the page, choose Play vs bot, make one legal move, check the board updates. All run from `scripts/run_web_tests.sh`.
 - Docker: a multi-stage `Dockerfile` (a `node:22` stage runs `npm ci && npm run build`, then the Python stage copies `web/dist`). Set `SERVE_WEB=1` and `EXPOSE 5550 5551 8080`. Update the `docker-compose.yml` ports. Deploy on the Proxmox LXC with `docker compose up --build`.

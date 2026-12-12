@@ -36,13 +36,25 @@ test("play a card against the bot", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("asks phones held upright to rotate", async ({ browser }) => {
+test("phones held upright get a portrait table with bigger cards", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(WS_OVERRIDE);
   await page.getByRole("button", { name: "Play the bot" }).click();
   await page.getByRole("button", { name: /^7 cards/ }).click();
-  await expect(page.getByText("Turn your phone sideways to play")).toBeVisible();
+  await expect(page.locator(".hand .card").first()).toBeVisible({ timeout: 20_000 });
+
+  const portrait = (await page.locator(".hand .card").first().boundingBox())!.width;
+  // nothing spills off the side of the screen
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  for (const sel of [".hud", ".row.opponent", ".row.field", ".row.mine", ".hand"]) {
+    const box = (await page.locator(sel).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+  }
+
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.getByText("Turn your phone sideways to play")).toBeHidden();
-  await expect(page.locator(".table")).toBeVisible();
+  const landscape = (await page.locator(".hand .card").first().boundingBox())!.width;
+  expect(portrait).toBeGreaterThan(landscape * 1.2);
 });
