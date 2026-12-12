@@ -137,6 +137,16 @@ button:focus-visible, .card.playable:focus-visible { outline: 3px solid var(--go
   white-space: nowrap;
 }
 
+/* A white frame marks each player's goal pile. */
+.pile[data-pile$="goal"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--white);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
 .card {
   display: block;
   width: var(--cw);

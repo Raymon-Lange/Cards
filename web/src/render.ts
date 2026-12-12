@@ -58,7 +58,7 @@ function pile(opts: {
   if (opts.pileId) slot.dataset.pile = opts.pileId;
   slot.append(opts.top ? cardEl(opts.top) : h("div.card.empty"));
   if (opts.count > 1) slot.append(badge(String(opts.count)));
-  slot.append(h("span.label", {}, opts.label));
+  if (opts.label) slot.append(h("span.label", {}, opts.label));
   return slot;
 }
 
@@ -70,7 +70,7 @@ function discardRow(piles: CardView[][], mine: boolean, prefix: string): HTMLEle
       pile({
         top: cards[cards.length - 1] ?? null,
         count: cards.length,
-        label: `discard ${i + 1}`,
+        label: "",
         target: mine ? `discard:${i}` : undefined,
         pileId: `${prefix}${i}`,
       }),
