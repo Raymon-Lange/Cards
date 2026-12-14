@@ -9,6 +9,28 @@ export function cardImage(card: Pick<CardView, "rank" | "suit">): string {
 
 export const CARD_BACK = "assets/backs/BackBlue.png";
 
+const SUITS = ["Hearts", "Diamonds", "Clubs", "Spades"];
+
+/** Every image a game can show: 52 faces plus the back. */
+export function allCardImages(): string[] {
+  return [...SUITS.flatMap((suit) => RANKS.map((rank) => cardImage({ rank, suit }))), CARD_BACK];
+}
+
+const preloaded: HTMLImageElement[] = []; // keep references so the downloads finish
+
+/**
+ * Fetch all card images up front, so a card drawn mid-game shows at once
+ * instead of appearing blank while its file downloads (slow on spiky Wi-Fi).
+ */
+export function preloadCardImages(): void {
+  if (preloaded.length) return;
+  for (const src of allCardImages()) {
+    const img = new Image();
+    img.src = src;
+    preloaded.push(img);
+  }
+}
+
 /** Rank a field pile needs next. Kings are wild, so it depends on pile size, not the top card. */
 export function nextRank(pileSize: number): string | null {
   return RANKS[pileSize] ?? null;

@@ -1,7 +1,9 @@
 import "./style.css";
+import { preloadCardImages } from "./cards";
 import { Chat } from "./chat";
 import { Input } from "./input";
 import { GameConnection, savedSeat, wsUrl } from "./net";
+import { Pacer } from "./pacer";
 import { renderTable } from "./render";
 import { Sounds } from "./sound";
 import type { Mode, OpponentStatus, View } from "./types";
@@ -24,6 +26,8 @@ let rematchAsked = false;
 let newDeal = false; // play the shuffle sound when the next dealt game arrives
 const previousTops = new Map<string, string>();
 const sounds = new Sounds();
+const pacer = new Pacer<View>(showState);
+let lastReceived: View | null = null; // newest snapshot from the server, maybe not drawn yet
 
 const board = el("div", "board");
 const overlay = el("div", "overlay");
@@ -44,6 +48,8 @@ const conn = new GameConnection({
   onJoined(playerId, joinedMode, resumed) {
     myId = playerId;
     mode = joinedMode;
+    pacer.clear(); // the server sends a fresh snapshot next
+    lastReceived = null;
     reconnecting = false;
     if (!resumed) {
       chat.reset(playerId);
@@ -53,21 +59,11 @@ const conn = new GameConnection({
     draw();
   },
   onState(next) {
-    if (next.winner === null && view?.winner !== null && view) {
-      // a rematch started
-      rematchAsked = false;
-      if (opponent === "wants_rematch") opponent = null;
-      previousTops.clear();
-      newDeal = true;
-    }
-    view = next;
-    if (newDeal && next.ready) {
-      newDeal = false;
-      sounds.play("shuffle");
-    }
-    input.setEnabled(true);
-    chat.update(next.chat, myId);
-    draw();
+    // Space out the opponent's moves so each one is seen; show the rest at once.
+    const prev = lastReceived;
+    const opponentsTurn = !!prev && prev.ready && prev.winner === null && prev.currentTurn !== myId;
+    lastReceived = next;
+    pacer.push(next, !opponentsTurn);
   },
   onRejected(reason) {
     input.setEnabled(true);
@@ -96,10 +92,31 @@ const conn = new GameConnection({
   },
 });
 
+/** Draw one server snapshot (called by the pacer, in order). */
+function showState(next: View): void {
+  if (next.winner === null && view?.winner !== null && view) {
+    // a rematch started
+    rematchAsked = false;
+    if (opponent === "wants_rematch") opponent = null;
+    previousTops.clear();
+    newDeal = true;
+  }
+  view = next;
+  if (newDeal && next.ready) {
+    newDeal = false;
+    sounds.play("shuffle");
+  }
+  input.setEnabled(true);
+  chat.update(next.chat, myId);
+  draw();
+}
+
 // ── Screens ──────────────────────────────────────────────────────────────────
 
 function showMenu(): void {
   conn.leave();
+  pacer.clear();
+  lastReceived = null;
   view = null;
   previousTops.clear();
   app.className = "menu-screen";
@@ -184,6 +201,8 @@ function askLength(onPick: (size: number) => void): void {
 }
 
 function showGame(): void {
+  pacer.clear();
+  lastReceived = null;
   view = null;
   opponent = null;
   reconnecting = expired = gaveUp = rematchAsked = false;
@@ -301,6 +320,8 @@ function el(tag: string, className = ""): HTMLElement {
   if (className) node.className = className;
   return node;
 }
+
+preloadCardImages();
 
 // A refresh in the middle of a game puts you straight back in it.
 const seat = savedSeat();
