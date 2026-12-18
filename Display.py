@@ -217,6 +217,9 @@ class Display:
         self.window = pygame.display.set_mode((800, 600))
         self.game = Board(0)
         pygame.display.set_caption("Spite and Malice")
+        pygame.display.set_icon(pygame.image.load(join("assets", "logo-icon.png")))
+        self.logo = pygame.transform.smoothscale(
+            pygame.image.load(join("assets", "logo.png")).convert_alpha(), (220, 220))
         
         self.playerId = 1
         deck = Deck()
@@ -499,11 +502,12 @@ class Display:
         input_active = True
         name = ""
         #font = pygame.font.Font(self.assets_dir, 32)
-        input_box = pygame.Rect(300, 250, 200, 40)
+        input_box = pygame.Rect(300, 310, 200, 40)
         color = pygame.Color('white')
 
         while input_active:
             self.window.fill((0, 100, 0))  # Repaint background
+            self.window.blit(self.logo, ((800 - 220) // 2, 20))
             pygame.draw.rect(self.window, color, input_box, 2)
 
             text_surface = self.font.render(name, True, (255, 255, 255))

@@ -123,7 +123,7 @@ function showMenu(): void {
 
   app.innerHTML = `
     <main class="menu">
-      <h1>Spite <span class="amp">&amp;</span> Malice</h1>
+      <h1><img class="logo" src="assets/logo.png" alt="Spite &amp; Malice" /></h1>
       <label class="name">Your name
         <input id="name" maxlength="20" autocomplete="nickname" placeholder="Player" />
       </label>

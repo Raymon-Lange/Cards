@@ -57,12 +57,14 @@ button:focus-visible, .card.playable:focus-visible { outline: 3px solid var(--go
 
 .menu-screen { min-height: 100%; display: grid; place-items: center; padding: 24px; }
 .menu { width: min(460px, 100%); text-align: center; }
-.menu h1 {
-  font: clamp(20px, 5vw, 34px)/1.3 var(--pixel);
-  margin: 0 0 28px;
-  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+.menu h1 { margin: 0 0 28px; }
+.menu .logo {
+  display: block;
+  width: min(280px, 70vw);
+  height: auto;
+  margin: 0 auto;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
 }
-.amp { color: var(--gold); }
 .menu .name { display: grid; gap: 8px; font: 10px var(--pixel); text-align: left; margin-bottom: 20px; }
 .menu input {
   font: 16px var(--body);
